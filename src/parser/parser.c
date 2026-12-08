@@ -145,7 +145,21 @@ static ASTNode* parse_statement(Parser* p) {
             ast_free(value);
             return NULL;
         }
-        return ast_let_create(name.value, value);
+        return ast_let_create(name.value, TYPE_UNKNOWN, value);
+    }
+
+    if (match(p, TOK_INT)) {
+        Token name;
+        if (!expect(p, TOK_IDENT, &name)) return NULL;
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL;
+
+        ASTNode* value = parse_expression(p);
+        if (!value) return NULL;
+        if (!expect(p, TOK_SEMICOLON, NULL)) {
+            ast_free(value);
+            return NULL;
+        }
+        return ast_let_create(name.value, TYPE_INT, value);
     }
 
     if (match(p, TOK_PRINT)) {

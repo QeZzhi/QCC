@@ -94,6 +94,7 @@ static Token read_number(Lexer* l) {
 
 static TokenType keyword_type(const char* text) {
     if (strcmp(text, "let") == 0)   return TOK_LET;
+    if (strcmp(text, "int") == 0)   return TOK_INT;
     if (strcmp(text, "print") == 0) return TOK_PRINT;
     if (strcmp(text, "if") == 0)    return TOK_IF;
     if (strcmp(text, "else") == 0)  return TOK_ELSE;

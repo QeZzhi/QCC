@@ -24,6 +24,12 @@ typedef enum { // Тип узла AST | AST node type
     NODE_BLOCK      // Блок операторов (фигурные скобки { ... }) | Block of statements
 } NodeType;
 
+typedef enum {
+    TYPE_UNKNOWN,
+    TYPE_INT,
+    TYPE_STRING
+} ValueType;
+
 // ------------------------------------------------------------
 // ASTNode — базовый узел AST (содержит только тип)
 // Все остальные узлы наследуют его, добавляя свои поля.
@@ -81,6 +87,7 @@ typedef struct { // Узел присваивания | Assignment node
 typedef struct { // Узел let-объявления | Let node
     ASTNode base;    // Базовый узел | Base node
     char* name;      // Имя переменной | Variable name
+    ValueType type;  // Тип переменной | Variable type
     ASTNode* value;  // Инициализирующее значение | Initial value
 } LetNode;
 
@@ -109,7 +116,7 @@ ASTNode* ast_number_create(int value);      // Создать узел-числ�
 ASTNode* ast_string_create(const char* value); // Создать узел-строку | Create string node
 ASTNode* ast_var_create(const char* name);  // Создать узел-переменную | Create variable node
 ASTNode* ast_binary_create(const char* op, ASTNode* left, ASTNode* right); // Создать узел бинарной операции | Create binary op node
-ASTNode* ast_let_create(const char* name, ASTNode* value); // Создать узел let | Create let node
+ASTNode* ast_let_create(const char* name, ValueType type, ASTNode* value); // Создать узел let | Create let node
 ASTNode* ast_print_create(ASTNode* value);  // Создать узел print | Create print node
 BlockNode* ast_block_create(void);          // Создать пустой блок | Create empty block
 void ast_block_add(BlockNode* block, ASTNode* stmt); // Добавить оператор в блок | Add statement to block

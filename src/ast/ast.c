@@ -70,10 +70,11 @@ ASTNode* ast_binary_create(const char* op, ASTNode* left, ASTNode* right) {
 // Вход: name — имя переменной, value — выражение для присвоения
 // Выход: указатель на созданный узел
 // ------------------------------------------------------------
-ASTNode* ast_let_create(const char* name, ASTNode* value) {
+ASTNode* ast_let_create(const char* name, ValueType type, ASTNode* value) {
     LetNode* node = xmalloc(sizeof(LetNode)); // Выделяем память | Allocate memory
     node->base.type = NODE_LET;               // Тип узла — let | Node type — let
     node->name = xstrdup(name);               // Копируем имя переменной | Copy variable name
+    node->type = type;                        // Сохраняем тип переменной | Store variable type
     node->value = value;                      // Сохраняем выражение справа | Store right-hand expression
     return (ASTNode*)node;                    // Возвращаем как ASTNode* | Return as ASTNode*
 }
