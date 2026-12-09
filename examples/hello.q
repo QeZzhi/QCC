@@ -1,2 +1,2 @@
-int a = 5;
+short a = 5;
 print(a);

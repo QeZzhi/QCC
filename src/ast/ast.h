@@ -27,7 +27,8 @@ typedef enum { // Тип узла AST | AST node type
 typedef enum {
     TYPE_UNKNOWN,
     TYPE_INT,
-    TYPE_STRING
+    TYPE_STRING,
+    TYPE_SHORT
 } ValueType;
 
 // ------------------------------------------------------------
