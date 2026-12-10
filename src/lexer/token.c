@@ -18,6 +18,7 @@ const char* token_type_name(TokenType type) { // Имя типа токена | 
         case TOK_LET:       return "'let'";          // Ключевое слово let | let keyword
         case TOK_INT:       return "'int'";          // Ключевое слово int | int keyword
         case TOK_SHORT:     return "'short'";        // Ключевое слово short | short keyword
+        case TOK_FLOAT:     return "'float'";        // Ключевое слово float | float keyword
         case TOK_IDENT:     return "identifier";     // Идентификатор | Identifier
         case TOK_NUMBER:    return "number";         // Число | Number
         case TOK_STRING:    return "string";         // Строка | String

@@ -1,6 +1,9 @@
 #include "parser.h"
+#include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "../common/xalloc.h"
 
 Parser* parser_create(Token* tokens, int count) {
@@ -103,7 +106,18 @@ static ASTNode* parse_factor(Parser* p) {
 // === ОБНОВЛЕНО: Добавлена обработка строк ===
 static ASTNode* parse_primary(Parser* p) {
     if (match(p, TOK_NUMBER)) {
-        return ast_number_create(atoi(previous(p).value));
+        Token number = previous(p);
+        if (strchr(number.value, '.') != NULL) {
+            char* end = NULL;
+            errno = 0;
+            float value = strtof(number.value, &end);
+            if (errno == ERANGE || !end || *end != '\0' || !isfinite(value)) {
+                parser_error(p, number.line, "floating-point literal is out of range");
+                return NULL;
+            }
+            return ast_float_create(value);
+        }
+        return ast_number_create(atoi(number.value));
     }
 
     // Обработка строки "Hello"
@@ -174,6 +188,20 @@ static ASTNode* parse_statement(Parser* p) {
             return NULL;
         }
         return ast_let_create(name.value, TYPE_SHORT, value);
+    }
+
+    if (match(p, TOK_FLOAT)) {
+        Token name;
+        if (!expect(p, TOK_IDENT, &name)) return NULL;
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL;
+
+        ASTNode* value = parse_expression(p);
+        if (!value) return NULL;
+        if (!expect(p, TOK_SEMICOLON, NULL)) {
+            ast_free(value);
+            return NULL;
+        }
+        return ast_let_create(name.value, TYPE_FLOAT, value);
     }
 
     if (match(p, TOK_PRINT)) {

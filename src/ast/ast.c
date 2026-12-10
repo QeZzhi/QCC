@@ -39,6 +39,13 @@ ASTNode* ast_number_create(int value) {
     return (ASTNode*)node;                          // Возвращаем как ASTNode* | Return as ASTNode*
 }
 
+ASTNode* ast_float_create(float value) {
+    FloatNode* node = xmalloc(sizeof(FloatNode));
+    node->base.type = NODE_FLOAT;
+    node->value = value;
+    return (ASTNode*)node;
+}
+
 // ------------------------------------------------------------
 // ast_var_create — создать узел ссылки на переменную
 // Вход: name — имя переменной (например, "x")
@@ -127,6 +134,9 @@ void ast_free(ASTNode* node) {
     switch (node->type) {
         case NODE_STRING: // Строковый литерал | String literal
             free(((StringNode*)node)->value); // Освобождаем текст строки | Free the string text
+            break;
+        
+        case NODE_FLOAT:
             break;
         
         case NODE_VAR: // Переменная | Variable
