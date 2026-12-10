@@ -1,0 +1,9 @@
+   0  PRINT_STR Hello
+   1  PRINT_STR  world
+   2  NEWLINE
+   3  PUSH  1
+   4  PRINT
+   5  PUSH  2
+   6  PRINT
+   7  NEWLINE
+   8  EXIT  0

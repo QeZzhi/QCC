@@ -37,7 +37,8 @@ typedef enum {
     OP_TO_BOOL,
     OP_PUSH_DOUBLE,
     OP_TO_DOUBLE,
-    OP_EXIT
+    OP_EXIT,
+    OP_NEWLINE
 } OpCode;
 // ------------------------------------------------------------
 // Instruction — одна инструкция байт-кода

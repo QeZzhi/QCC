@@ -118,6 +118,7 @@ static TokenType keyword_type(const char* text) {
     if (strcmp(text, "true") == 0)  return TOK_TRUE;
     if (strcmp(text, "false") == 0) return TOK_FALSE;
     if (strcmp(text, "print") == 0) return TOK_PRINT;
+    if (strcmp(text, "println") == 0) return TOK_PRINTLN;
     if (strcmp(text, "if") == 0)    return TOK_IF;
     if (strcmp(text, "else") == 0)  return TOK_ELSE;
     if (strcmp(text, "while") == 0) return TOK_WHILE;

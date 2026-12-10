@@ -4,6 +4,6 @@ int main() {
     float c = 1.5;
     float d = 1.5;
 
-    print(a + b);
-    print(c + d);
+    println(a + b);
+    println(c + d);
 }

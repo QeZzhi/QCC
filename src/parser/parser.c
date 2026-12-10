@@ -284,7 +284,9 @@ static ASTNode* parse_statement(Parser* p) {
         return ast_let_create(name.value, TYPE_DOUBLE, value);
     }
 
-    if (match(p, TOK_PRINT)) {
+    if (check(p, TOK_PRINT) || check(p, TOK_PRINTLN)) {
+        int newline = match(p, TOK_PRINTLN);
+        if (!newline) match(p, TOK_PRINT);
         // Если после print идет число/строка/переменная, 
         // мы можем сделать необязательные скобки (как в Python).
         // Но ты просил print("Hello"); — значит, ждем скобку.
@@ -301,7 +303,7 @@ static ASTNode* parse_statement(Parser* p) {
             ast_free(value);
             return NULL;
         }
-        return ast_print_create(value);
+        return newline ? ast_println_create(value) : ast_print_create(value);
     }
 
     ASTNode* expr = parse_expression(p);

@@ -107,7 +107,7 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) {
                 }
             }
         }
-        // Для OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_PRINT, OP_HALT 
+        // Для OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_PRINT, OP_NEWLINE, OP_HALT
         // МЫ НИЧЕГО НЕ ПИШЕМ. Опкод закончился, идем к следующему.
     }
 

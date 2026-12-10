@@ -125,11 +125,20 @@ ASTNode* ast_let_create(const char* name, ValueType type, ASTNode* value) {
 // Вход: value — выражение, которое нужно вывести
 // Выход: указатель на созданный узел
 // ------------------------------------------------------------
-ASTNode* ast_print_create(ASTNode* value) {
+static ASTNode* ast_print_create_with_newline(ASTNode* value, int newline) {
     PrintNode* node = xmalloc(sizeof(PrintNode)); // Выделяем память | Allocate memory
     node->base.type = NODE_PRINT;                 // Тип узла — print | Node type — print
     node->value = value;                          // Сохраняем выводимое выражение | Store expression to print
+    node->newline = newline;
     return (ASTNode*)node;                        // Возвращаем как ASTNode* | Return as ASTNode*
+}
+
+ASTNode* ast_print_create(ASTNode* value) {
+    return ast_print_create_with_newline(value, 0);
+}
+
+ASTNode* ast_println_create(ASTNode* value) {
+    return ast_print_create_with_newline(value, 1);
 }
 
 // ------------------------------------------------------------

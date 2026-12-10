@@ -43,6 +43,7 @@ const char* token_type_name(TokenType type) { // Имя типа токена | 
         case TOK_LPAREN:    return "'('";            // Левая скобка | Left paren
         case TOK_RPAREN:    return "')'";            // Правая скобка | Right paren
         case TOK_PRINT:     return "'print'";        // Ключевое слово print | print keyword
+        case TOK_PRINTLN:   return "'println'";
         case TOK_IF:        return "'if'";           // Ключевое слово if | if keyword
         case TOK_ELSE:      return "'else'";         // Ключевое слово else | else keyword
         case TOK_WHILE:     return "'while'";        // Ключевое слово while | while keyword

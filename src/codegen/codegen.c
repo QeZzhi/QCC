@@ -107,6 +107,9 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
             if (n->value->type != NODE_STRING) {
                 bytecode_add(bc, OP_PRINT, ""); // Добавляем инструкцию PRINT | Add PRINT instruction
             }
+            if (n->newline) {
+                bytecode_add(bc, OP_NEWLINE, "");
+            }
             return 0; // Успех | Success
         }
         

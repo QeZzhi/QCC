@@ -41,6 +41,7 @@ typedef enum {
     TOK_LPAREN, 
     TOK_RPAREN, 
     TOK_PRINT,     
+    TOK_PRINTLN,
     TOK_IF, 
     TOK_ELSE, 
     TOK_WHILE,

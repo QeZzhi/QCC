@@ -83,6 +83,7 @@ static const char* opcode_name(OpCode op) { // Функция получения
         case OP_PUSH_DOUBLE: return "PUSH_DOUBLE";
         case OP_TO_DOUBLE: return "TO_DOUBLE";
         case OP_EXIT: return "EXIT";
+        case OP_NEWLINE: return "NEWLINE";
     } // Скобка закрывающая проверку switch | Bracket that closes the switch check |
     return "???"; // Неизвестная операция | Unknown operation
 } // Скобка закрывающая тело массива opcode_name | Bracket covering the body of the opcode_name array
