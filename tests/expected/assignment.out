@@ -1,0 +1,8 @@
+   0  PUSH  5
+   1  STORE a
+   2  PUSH  10
+   3  STORE a
+   4  LOAD  a
+   5  PRINT
+   6  NEWLINE
+   7  EXIT  0

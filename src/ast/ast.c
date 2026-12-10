@@ -120,6 +120,14 @@ ASTNode* ast_let_create(const char* name, ValueType type, ASTNode* value) {
     return (ASTNode*)node;                    // Возвращаем как ASTNode* | Return as ASTNode*
 }
 
+ASTNode* ast_assign_create(const char* name, ASTNode* value) {
+    AssignNode* node = xmalloc(sizeof(AssignNode));
+    node->base.type = NODE_ASSIGN;
+    node->name = xstrdup(name);
+    node->value = value;
+    return (ASTNode*)node;
+}
+
 // ------------------------------------------------------------
 // ast_print_create — создать узел вывода (print)
 // Вход: value — выражение, которое нужно вывести

@@ -96,6 +96,13 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
             bytecode_add(bc, OP_STORE, n->name); // Потом сохраняем в переменную | Then store to variable
             return 0; // Успех | Success
         }
+
+        case NODE_ASSIGN: {
+            const AssignNode* n = (const AssignNode*)node;
+            if (gen_node(bc, n->value) != 0) return -1;
+            bytecode_add(bc, OP_STORE, n->name);
+            return 0;
+        }
         
         // ----- Узел-вывод (print) -----
         case NODE_PRINT: { // Print | Print

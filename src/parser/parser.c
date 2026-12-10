@@ -306,6 +306,21 @@ static ASTNode* parse_statement(Parser* p) {
         return newline ? ast_println_create(value) : ast_print_create(value);
     }
 
+    if (check(p, TOK_IDENT) &&
+        p->pos + 1 < p->count &&
+        p->toks[p->pos + 1].type == TOK_ASSIGN) {
+        Token name = advance(p);
+        advance(p);
+
+        ASTNode* value = parse_expression(p);
+        if (!value) return NULL;
+        if (!expect(p, TOK_SEMICOLON, NULL)) {
+            ast_free(value);
+            return NULL;
+        }
+        return ast_assign_create(name.value, value);
+    }
+
     ASTNode* expr = parse_expression(p);
     if (!expr) return NULL;
     if (!expect(p, TOK_SEMICOLON, NULL)) {
