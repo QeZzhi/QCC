@@ -34,7 +34,8 @@ typedef enum { // Тип узла AST | AST node type
     NODE_ASSIGN,    // Присваивание (например, x = 5) | Assignment
     NODE_LET,       // Объявление переменной (например, let x = 5) | Let declaration
     NODE_PRINT,     // Оператор вывода (например, print(5)) | Print statement
-    NODE_BLOCK      // Блок операторов (фигурные скобки { ... }) | Block of statements
+    NODE_BLOCK,     // Блок операторов (фигурные скобки { ... }) | Block of statements
+    NODE_IF
 } NodeType;
 
 typedef enum {
@@ -143,6 +144,13 @@ typedef struct { // Узел вывода | Print node
     int newline;     // Добавлять перенос после вывода | Append a newline after output
 } PrintNode;
 
+typedef struct {
+    ASTNode base;
+    ASTNode* condition;
+    ASTNode* then_branch;
+    ASTNode* else_branch;
+} IfNode;
+
 // ------------------------------------------------------------
 // BlockNode — узел блока (несколько операторов подряд)
 // ------------------------------------------------------------
@@ -169,6 +177,7 @@ ASTNode* ast_assign_create(const char* name, ASTNode* value);
 ASTNode* ast_let_create(const char* name, ValueType type, ASTNode* value); // Создать узел let | Create let node
 ASTNode* ast_print_create(ASTNode* value);  // Создать узел print | Create print node
 ASTNode* ast_println_create(ASTNode* value);
+ASTNode* ast_if_create(ASTNode* condition, ASTNode* then_branch, ASTNode* else_branch);
 BlockNode* ast_block_create(void);          // Создать пустой блок | Create empty block
 void ast_block_add(BlockNode* block, ASTNode* stmt); // Добавить оператор в блок | Add statement to block
 

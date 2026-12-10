@@ -46,6 +46,22 @@ void bytecode_add(Bytecode* bc, OpCode op, const char* arg) { // Функция 
     bc->count++; // Увеличиваем счётчик инструкций | Increment instruction counter
 } // Скобка закрывающая тело функции bytecode_add | Bracket covering the body of the function bytecode_add
 
+int bytecode_patch_jump(Bytecode* bc, int instruction_index, int target_index) {
+    if (!bc || instruction_index < 0 || instruction_index >= bc->count ||
+        target_index < 0 || target_index > bc->count) {
+        return 0;
+    }
+
+    OpCode op = bc->instructions[instruction_index].op;
+    if (op != OP_JUMP && op != OP_JUMP_IF_FALSE) return 0;
+
+    char target[32];
+    snprintf(target, sizeof(target), "%d", target_index);
+    free(bc->instructions[instruction_index].arg);
+    bc->instructions[instruction_index].arg = xstrdup(target);
+    return 1;
+}
+
 // ------------------------------------------------------------
 // bytecode_free — освободить память байт-кода
 // ------------------------------------------------------------
@@ -84,6 +100,11 @@ static const char* opcode_name(OpCode op) { // Функция получения
         case OP_TO_DOUBLE: return "TO_DOUBLE";
         case OP_EXIT: return "EXIT";
         case OP_NEWLINE: return "NEWLINE";
+        case OP_EQ: return "EQ";
+        case OP_GT: return "GT";
+        case OP_LT: return "LT";
+        case OP_JUMP: return "JUMP";
+        case OP_JUMP_IF_FALSE: return "JUMP_IF_FALSE";
     } // Скобка закрывающая проверку switch | Bracket that closes the switch check |
     return "???"; // Неизвестная операция | Unknown operation
 } // Скобка закрывающая тело массива opcode_name | Bracket covering the body of the opcode_name array

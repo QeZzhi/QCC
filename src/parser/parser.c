@@ -45,6 +45,12 @@ static int match(Parser* p, TokenType type) {
     return 1;
 }
 
+static int is_assignment_operator(TokenType type) {
+    return type == TOK_ASSIGN || type == TOK_PLUS_ASSIGN ||
+           type == TOK_MINUS_ASSIGN || type == TOK_STAR_ASSIGN ||
+           type == TOK_SLASH_ASSIGN;
+}
+
 static void parser_error(Parser* p, int line, const char* message) {
     if (!p->had_error) {
         fprintf(stderr, "error:%d: %s\n", line, message);
@@ -84,7 +90,15 @@ static ASTNode* parse_binary_right(Parser* p, ASTNode* left, ASTNode* (*operand)
     return ast_binary_create(op, left, right);
 }
 
-static ASTNode* parse_expression(Parser* p) { return parse_term(p); }
+static ASTNode* parse_expression(Parser* p) {
+    ASTNode* left = parse_term(p);
+    if (!left) return NULL;
+
+    if (check(p, TOK_EQUAL_EQUAL) || check(p, TOK_GREATER) || check(p, TOK_LESS)) {
+        return parse_binary_right(p, left, parse_term);
+    }
+    return left;
+}
 
 static ASTNode* parse_term(Parser* p) {
     ASTNode* left = parse_factor(p);
@@ -166,8 +180,63 @@ static ASTNode* parse_primary(Parser* p) {
     return NULL;
 }
 
+static ASTNode* parse_statement(Parser* p);
+
+static BlockNode* parse_block(Parser* p) {
+    if (!expect(p, TOK_LBRACE, NULL)) return NULL;
+    BlockNode* block = ast_block_create();
+
+    while (!check(p, TOK_RBRACE) && !check(p, TOK_END)) {
+        ASTNode* statement = parse_statement(p);
+        if (!statement) {
+            ast_free((ASTNode*)block);
+            return NULL;
+        }
+        ast_block_add(block, statement);
+    }
+
+    if (!expect(p, TOK_RBRACE, NULL)) {
+        ast_free((ASTNode*)block);
+        return NULL;
+    }
+    return block;
+}
+
+static ASTNode* parse_if_statement(Parser* p) {
+    if (!expect(p, TOK_LPAREN, NULL)) return NULL;
+    ASTNode* condition = parse_expression(p);
+    if (!condition) return NULL;
+    if (!expect(p, TOK_RPAREN, NULL)) {
+        ast_free(condition);
+        return NULL;
+    }
+
+    BlockNode* then_branch = parse_block(p);
+    if (!then_branch) {
+        ast_free(condition);
+        return NULL;
+    }
+
+    ASTNode* else_branch = NULL;
+    if (match(p, TOK_ELSE)) {
+        if (match(p, TOK_IF)) {
+            else_branch = parse_if_statement(p);
+        } else {
+            else_branch = (ASTNode*)parse_block(p);
+        }
+        if (!else_branch) {
+            ast_free(condition);
+            ast_free((ASTNode*)then_branch);
+            return NULL;
+        }
+    }
+    return ast_if_create(condition, (ASTNode*)then_branch, else_branch);
+}
+
 // === ОБНОВЛЕНО: print теперь требует скобки () ===
 static ASTNode* parse_statement(Parser* p) {
+    if (match(p, TOK_IF)) return parse_if_statement(p);
+
     if (match(p, TOK_RETURN)) {
         int sign = match(p, TOK_MINUS) ? -1 : 1;
         Token number;
@@ -306,17 +375,24 @@ static ASTNode* parse_statement(Parser* p) {
         return newline ? ast_println_create(value) : ast_print_create(value);
     }
 
-    if (check(p, TOK_IDENT) &&
-        p->pos + 1 < p->count &&
-        p->toks[p->pos + 1].type == TOK_ASSIGN) {
+    if (check(p, TOK_IDENT) && p->pos + 1 < p->count &&
+        is_assignment_operator(p->toks[p->pos + 1].type)) {
         Token name = advance(p);
-        advance(p);
+        Token op = advance(p);
 
         ASTNode* value = parse_expression(p);
         if (!value) return NULL;
         if (!expect(p, TOK_SEMICOLON, NULL)) {
             ast_free(value);
             return NULL;
+        }
+
+        if (op.type != TOK_ASSIGN) {
+            const char* binary_op =
+                op.type == TOK_PLUS_ASSIGN ? "+" :
+                op.type == TOK_MINUS_ASSIGN ? "-" :
+                op.type == TOK_STAR_ASSIGN ? "*" : "/";
+            value = ast_binary_create(binary_op, ast_var_create(name.value), value);
         }
         return ast_assign_create(name.value, value);
     }

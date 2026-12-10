@@ -1,0 +1,56 @@
+   0  PUSH  5
+   1  STORE a
+   2  PUSH  5
+   3  STORE b
+   4  PUSH  10
+   5  STORE c
+   6  LOAD  a
+   7  LOAD  b
+   8  EQ   
+   9  JUMP_IF_FALSE 13
+  10  PRINT_STR same
+  11  NEWLINE
+  12  JUMP  15
+  13  PRINT_STR different
+  14  NEWLINE
+  15  LOAD  c
+  16  LOAD  b
+  17  GT   
+  18  JUMP_IF_FALSE 21
+  19  PRINT_STR greater
+  20  NEWLINE
+  21  LOAD  a
+  22  LOAD  c
+  23  GT   
+  24  JUMP_IF_FALSE 28
+  25  PRINT_STR unexpected
+  26  NEWLINE
+  27  JUMP  30
+  28  PRINT_STR else
+  29  NEWLINE
+  30  LOAD  a
+  31  LOAD  c
+  32  LT   
+  33  JUMP_IF_FALSE 36
+  34  PRINT_STR less
+  35  NEWLINE
+  36  LOAD  a
+  37  PUSH  1
+  38  ADD  
+  39  STORE a
+  40  LOAD  a
+  41  PUSH  1
+  42  SUB  
+  43  STORE a
+  44  LOAD  a
+  45  PUSH  2
+  46  MUL  
+  47  STORE a
+  48  LOAD  a
+  49  PUSH  2
+  50  DIV  
+  51  STORE a
+  52  LOAD  a
+  53  PRINT
+  54  NEWLINE
+  55  EXIT  0
