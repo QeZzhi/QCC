@@ -28,7 +28,9 @@ typedef enum {
     OP_PUSH_LONG,
     OP_TO_LONG,
     OP_PUSH_BOOL,
-    OP_TO_BOOL
+    OP_TO_BOOL,
+    OP_PUSH_DOUBLE,
+    OP_TO_DOUBLE
 } OpCode;
 // ------------------------------------------------------------
 // Instruction — одна инструкция байт-кода

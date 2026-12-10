@@ -46,6 +46,13 @@ ASTNode* ast_float_create(float value) {
     return (ASTNode*)node;
 }
 
+ASTNode* ast_double_create(double value) {
+    DoubleNode* node = xmalloc(sizeof(DoubleNode));
+    node->base.type = NODE_DOUBLE;
+    node->value = value;
+    return (ASTNode*)node;
+}
+
 ASTNode* ast_long_create(int64_t value) {
     LongNode* node = xmalloc(sizeof(LongNode));
     node->base.type = NODE_LONG;
@@ -151,6 +158,7 @@ void ast_free(ASTNode* node) {
             break;
         
         case NODE_FLOAT:
+        case NODE_DOUBLE:
         case NODE_LONG:
         case NODE_BOOL:
             break;

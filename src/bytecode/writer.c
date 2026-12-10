@@ -58,6 +58,14 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) {
                 fclose(file);
                 return 0;
             }
+        } else if (ins->op == OP_PUSH_DOUBLE) {
+            double value = strtod(ins->arg ? ins->arg : "0", NULL);
+            uint64_t bits;
+            memcpy(&bits, &value, sizeof(bits));
+            if (!write_u64_le(file, bits)) {
+                fclose(file);
+                return 0;
+            }
         } else if (ins->op == OP_PUSH_LONG) {
             int64_t value = (int64_t)strtoll(ins->arg ? ins->arg : "0", NULL, 10);
             uint64_t bits;

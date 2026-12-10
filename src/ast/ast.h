@@ -20,6 +20,7 @@ typedef enum { // Тип узла AST | AST node type
     NODE_FLOAT,     // Литерал с плавающей точкой | Floating-point literal
     NODE_LONG,      // 64-битный целочисленный литерал | 64-bit integer literal
     NODE_BOOL,      // Логический литерал | Boolean literal
+    NODE_DOUBLE,    // Литерал double | Double literal
     NODE_STRING,    // Строковый литерал (например, "Hello") | String literal
     NODE_VAR,       // Ссылка на переменную (например, x) | Variable reference
     NODE_BINARY_OP, // Бинарная операция (например, a + b) | Binary operation
@@ -36,7 +37,8 @@ typedef enum {
     TYPE_SHORT,
     TYPE_FLOAT,
     TYPE_LONG,
-    TYPE_BOOL
+    TYPE_BOOL,
+    TYPE_DOUBLE
 } ValueType;
 
 // ------------------------------------------------------------
@@ -59,6 +61,11 @@ typedef struct {
     ASTNode base;
     float value;
 } FloatNode;
+
+typedef struct {
+    ASTNode base;
+    double value;
+} DoubleNode;
 
 typedef struct {
     ASTNode base;
@@ -138,6 +145,7 @@ typedef struct { // Узел блока | Block node
 // ------------------------------------------------------------
 ASTNode* ast_number_create(int value);      // Создать узел-число | Create number node
 ASTNode* ast_float_create(float value);     // Создать узел float | Create float node
+ASTNode* ast_double_create(double value);
 ASTNode* ast_long_create(int64_t value);    // Создать узел long | Create long node
 ASTNode* ast_bool_create(int value);        // Создать узел bool | Create bool node
 ASTNode* ast_string_create(const char* value); // Создать узел-строку | Create string node

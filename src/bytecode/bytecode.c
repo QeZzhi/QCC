@@ -74,6 +74,8 @@ static const char* opcode_name(OpCode op) { // Функция получения
         case OP_TO_LONG: return "TO_LONG";
         case OP_PUSH_BOOL: return "PUSH_BOOL";
         case OP_TO_BOOL: return "TO_BOOL";
+        case OP_PUSH_DOUBLE: return "PUSH_DOUBLE";
+        case OP_TO_DOUBLE: return "TO_DOUBLE";
     } // Скобка закрывающая проверку switch | Bracket that closes the switch check |
     return "???"; // Неизвестная операция | Unknown operation
 } // Скобка закрывающая тело массива opcode_name | Bracket covering the body of the opcode_name array

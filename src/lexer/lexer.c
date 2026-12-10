@@ -105,6 +105,7 @@ static TokenType keyword_type(const char* text) {
     if (strcmp(text, "short") == 0) return TOK_SHORT;
     if (strcmp(text, "float") == 0) return TOK_FLOAT;
     if (strcmp(text, "long") == 0)  return TOK_LONG;
+    if (strcmp(text, "double") == 0) return TOK_DOUBLE;
     if (strcmp(text, "bool") == 0)  return TOK_BOOL;
     if (strcmp(text, "true") == 0)  return TOK_TRUE;
     if (strcmp(text, "false") == 0) return TOK_FALSE;

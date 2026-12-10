@@ -30,8 +30,16 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
         case NODE_FLOAT: {
             const FloatNode* n = (const FloatNode*)node;
             char buf[32];
-            snprintf(buf, sizeof(buf), "%.9g", (double)n->value);
+            snprintf(buf, sizeof(buf), "%.17g", (double)n->value);
             bytecode_add(bc, OP_PUSH_FLOAT, buf);
+            return 0;
+        }
+
+        case NODE_DOUBLE: {
+            const DoubleNode* n = (const DoubleNode*)node;
+            char buf[32];
+            snprintf(buf, sizeof(buf), "%.17g", n->value);
+            bytecode_add(bc, OP_PUSH_DOUBLE, buf);
             return 0;
         }
 
@@ -70,6 +78,7 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
             if (n->type == TYPE_FLOAT) bytecode_add(bc, OP_TO_FLOAT, "");
             if (n->type == TYPE_LONG) bytecode_add(bc, OP_TO_LONG, "");
             if (n->type == TYPE_BOOL) bytecode_add(bc, OP_TO_BOOL, "");
+            if (n->type == TYPE_DOUBLE) bytecode_add(bc, OP_TO_DOUBLE, "");
             bytecode_add(bc, OP_STORE, n->name); // Потом сохраняем в переменную | Then store to variable
             return 0; // Успех | Success
         }
