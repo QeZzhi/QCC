@@ -18,33 +18,33 @@
 // OpCode — коды операций байт-кода
 // Каждая инструкция имеет свой код операции
 // ------------------------------------------------------------
-typedef enum {
-    OP_PUSH,   
-    OP_LOAD,   
-    OP_STORE,  
-    OP_ADD,    
-    OP_SUB,    
-    OP_MUL,    
-    OP_DIV,    
+typedef enum { // Перечисление опкодов инструкций VM
+    OP_PUSH, // Поместить значение на стек
+    OP_LOAD, // Загрузить значение переменной
+    OP_STORE, // Сохранить значение в переменную
+    OP_ADD, // Сложить два значения
+    OP_SUB, // Вычесть два значения
+    OP_MUL, // Умножить два значения
+    OP_DIV, // Разделить два значения
     OP_PRINT,  // Вывод числа
     OP_PRINT_STR, // Вывод строки
-    OP_HALT,
-    OP_PUSH_FLOAT,
-    OP_TO_FLOAT,
-    OP_PUSH_LONG,
-    OP_TO_LONG,
-    OP_PUSH_BOOL,
-    OP_TO_BOOL,
-    OP_PUSH_DOUBLE,
-    OP_TO_DOUBLE,
-    OP_EXIT,
-    OP_NEWLINE,
-    OP_EQ,
-    OP_GT,
-    OP_LT,
-    OP_JUMP,
-    OP_JUMP_IF_FALSE
-} OpCode;
+    OP_HALT, // Остановить выполнение
+    OP_PUSH_FLOAT, // Поместить значение float
+    OP_TO_FLOAT, // Преобразовать значение к float
+    OP_PUSH_LONG, // Поместить значение long
+    OP_TO_LONG, // Преобразовать значение к long
+    OP_PUSH_BOOL, // Поместить булево значение
+    OP_TO_BOOL, // Преобразовать значение к bool
+    OP_PUSH_DOUBLE, // Поместить значение double
+    OP_TO_DOUBLE, // Преобразовать значение к double
+    OP_EXIT, // Завершить выполнение с кодом
+    OP_NEWLINE, // Вывести перевод строки
+    OP_EQ, // Проверить равенство
+    OP_GT, // Проверить больше
+    OP_LT, // Проверить меньше
+    OP_JUMP, // Безусловно перейти к смещению
+    OP_JUMP_IF_FALSE // Перейти, если условие ложно
+} OpCode; // Завершаем тип перечисления OpCode
 // ------------------------------------------------------------
 // Instruction — одна инструкция байт-кода
 // op — что делать, arg — с чем (число, имя переменной)
@@ -69,18 +69,18 @@ typedef struct { // Структура байт-кода | Bytecode struct
 // ------------------------------------------------------------
 
 // Создать пустой байт-код | Create empty bytecode
-Bytecode* bytecode_create(void);
+Bytecode* bytecode_create(void); // Создаёт пустую структуру байт-кода
 
 // Добавить инструкцию в байт-код | Add instruction to bytecode
-void bytecode_add(Bytecode* bc, OpCode op, const char* arg);
-int bytecode_patch_jump(Bytecode* bc, int instruction_index, int target_index);
+void bytecode_add(Bytecode* bc, OpCode op, const char* arg); // Добавляет инструкцию с необязательным аргументом
+int bytecode_patch_jump(Bytecode* bc, int instruction_index, int target_index); // Исправить адрес перехода инструкции
 
 // Освободить память байт-кода | Free bytecode memory
-void bytecode_free(Bytecode* bc);
+void bytecode_free(Bytecode* bc); // Освобождает байт-код и аргументы инструкций
 
 /* Печатает дизассемблированный байткод в stdout.
    Пока это единственный способ увидеть результат компиляции — VM ещё нет. */
 // Печатает байт-код в stdout для отладки | Prints bytecode to stdout for debugging
-void bytecode_dump(const Bytecode* bc);
+void bytecode_dump(const Bytecode* bc); // Выводит содержимое байт-кода в stdout
 
 #endif // Конец include guard | End of include guard

@@ -4,454 +4,454 @@
  * Created: 2026-12-10 11:50
  */
 
-#include "parser.h"
-#include <errno.h>
-#include <limits.h>
-#include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include "../common/xalloc.h"
+#include "parser.h" // Подключает объявление самого парсера
+#include <errno.h> // Подключает проверку ошибок преобразования чисел
+#include <limits.h> // Подключает границы целочисленных типов
+#include <math.h> // Подключает проверку вещественных значений
+#include <stdio.h> // Подключает вывод диагностических сообщений
+#include <stdlib.h> // Подключает преобразования чисел и управление памятью
+#include <string.h> // Подключает операции со строками токенов
+#include "../common/xalloc.h" // Подключает безопасный выделитель памяти
 
-Parser* parser_create(Token* tokens, int count) {
-    Parser* p = xmalloc(sizeof(Parser));
-    p->toks = tokens;
-    p->count = count;
-    p->pos = 0;
-    p->had_error = 0;
-    return p;
-}
+Parser* parser_create(Token* tokens, int count) { // Создаёт экземпляр парсера
+    Parser* p = xmalloc(sizeof(Parser)); // Выделяет память для состояния парсера
+    p->toks = tokens; // Связывает парсер с массивом токенов
+    p->count = count; // Запоминает число доступных токенов
+    p->pos = 0; // Устанавливает начальную позицию анализа
+    p->had_error = 0; // Сбрасывает флаг обнаруженной ошибки
+    return p; // Возвращает созданный парсер
+} // Завершает создание экземпляра парсера
 
-void parser_destroy(Parser* p) { free(p); }
+void parser_destroy(Parser* p) { free(p); } // Освобождает память парсера
 
-static Token peek(const Parser* p) {
-    if (p->pos >= p->count) return p->toks[p->count - 1];
-    return p->toks[p->pos];
-}
+static Token peek(const Parser* p) { // Просматривает текущий токен
+    if (p->pos >= p->count) return p->toks[p->count - 1]; // Возвращает последний токен за концом потока
+    return p->toks[p->pos]; // Возвращает токен в текущей позиции
+} // Завершает просмотр текущего токена
 
-static Token previous(const Parser* p) { return p->toks[p->pos - 1]; }
+static Token previous(const Parser* p) { return p->toks[p->pos - 1]; } // Возвращает только что потребленный токен
 
-static Token advance(Parser* p) {
-    Token token = peek(p);
-    if (p->pos < p->count) p->pos++;
-    return token;
-}
+static Token advance(Parser* p) { // Потребляет текущий токен
+    Token token = peek(p); // Запоминает просмотренный токен
+    if (p->pos < p->count) p->pos++; // Продвигает позицию внутри потока
+    return token; // Возвращает потребленный токен
+} // Завершает потребление токена
 
-static int check(const Parser* p, TokenType type) { return peek(p).type == type; }
+static int check(const Parser* p, TokenType type) { return peek(p).type == type; } // Проверяет тип текущего токена
 
-static int match(Parser* p, TokenType type) {
-    if (!check(p, type)) return 0;
-    advance(p);
-    return 1;
-}
+static int match(Parser* p, TokenType type) { // Потребляет токен заданного типа
+    if (!check(p, type)) return 0; // Отказывает при несовпадении типа
+    advance(p); // Потребляет совпавший токен
+    return 1; // Сообщает об успешном совпадении
+} // Завершает проверку совпадения токена
 
-static int is_assignment_operator(TokenType type) {
-    return type == TOK_ASSIGN || type == TOK_PLUS_ASSIGN ||
-           type == TOK_MINUS_ASSIGN || type == TOK_STAR_ASSIGN ||
-           type == TOK_SLASH_ASSIGN;
-}
+static int is_assignment_operator(TokenType type) { // Проверяет операторы присваивания
+    return type == TOK_ASSIGN || type == TOK_PLUS_ASSIGN || // Учитывает обычное и присваивание с плюсом
+           type == TOK_MINUS_ASSIGN || type == TOK_STAR_ASSIGN || // Учитывает присваивания с минусом и умножением
+           type == TOK_SLASH_ASSIGN; // Завершает проверку присваивания с делением
+} // Завершает проверку типов операторов присваивания
 
-static void parser_error(Parser* p, int line, const char* message) {
-    if (!p->had_error) {
-        fprintf(stderr, "error:%d: %s\n", line, message);
-    }
-    p->had_error = 1;
-}
+static void parser_error(Parser* p, int line, const char* message) { // Регистрирует синтаксическую ошибку
+    if (!p->had_error) { // Выводит только первое диагностическое сообщение
+        fprintf(stderr, "error:%d: %s\n", line, message); // Формирует строку ошибки
+    } // Завершает вывод первого диагностического сообщения
+    p->had_error = 1; // Запоминает наличие ошибки
+} // Завершает регистрацию синтаксической ошибки
 
-static void parser_error_expected(Parser* p, TokenType expected) {
-    char message[128];
-    snprintf(message, sizeof(message), "expected %s but found %s",
-             token_type_name(expected), token_type_name(peek(p).type));
-    parser_error(p, peek(p).line, message);
-}
+static void parser_error_expected(Parser* p, TokenType expected) { // Формирует ошибку несоответствия типа
+    char message[128]; // Резервирует текст диагностики
+    snprintf(message, sizeof(message), "expected %s but found %s", // Формирует описание ожидания
+             token_type_name(expected), token_type_name(peek(p).type)); // Подставляет типы токенов
+    parser_error(p, peek(p).line, message); // Сообщает об ошибке на строке токена
+} // Завершает формирование стандартной ошибки типа
 
-static int expect(Parser* p, TokenType type, Token* out) {
-    if (!check(p, type)) {
-        parser_error_expected(p, type);
-        return 0;
-    }
-    Token token = advance(p);
-    if (out) *out = token;
-    return 1;
-}
+static int expect(Parser* p, TokenType type, Token* out) { // Требует заданный токен
+    if (!check(p, type)) { // Проверяет обязательный тип
+        parser_error_expected(p, type); // Сообщает о несоответствии
+        return 0; // Сигнализирует об ошибке
+    } // Завершает текущую конструкцию или блок
+    Token token = advance(p); // Потребляет и сохраняет токен
+    if (out) *out = token; // Передает токен вызывающему коду
+    return 1; // Подтверждает успешное требование
+} // Завершает проверку обязательного типа токена
 
-static ASTNode* parse_expression(Parser* p);
-static ASTNode* parse_term(Parser* p);
-static ASTNode* parse_factor(Parser* p);
-static ASTNode* parse_primary(Parser* p);
+static ASTNode* parse_expression(Parser* p); // Предварительно объявляет разбор выражения
+static ASTNode* parse_term(Parser* p); // Предварительно объявляет разбор слагаемых
+static ASTNode* parse_factor(Parser* p); // Предварительно объявляет разбор множителей
+static ASTNode* parse_primary(Parser* p); // Предварительно объявляет разбор атомарных элементов
 
-static ASTNode* parse_binary_right(Parser* p, ASTNode* left, ASTNode* (*operand)(Parser*)) {
-    char* op = advance(p).value;
-    ASTNode* right = operand(p);
-    if (!right) {
-        ast_free(left);
-        return NULL;
-    }
-    return ast_binary_create(op, left, right);
-}
+static ASTNode* parse_binary_right(Parser* p, ASTNode* left, ASTNode* (*operand)(Parser*)) { // Собирает бинарную операцию
+    char* op = advance(p).value; // Получает текст бинарного оператора
+    ASTNode* right = operand(p); // Разбирает правый операнд
+    if (!right) { // Проверяет сбой правого операнда
+        ast_free(left); // Освобождает уже собранную левую часть
+        return NULL; // Передаёт признак ошибки
+    } // Завершает разбор бинарной операции
+    return ast_binary_create(op, left, right); // Создаёт узел бинарной операции
+} // Завершает текущую конструкцию или блок
 
-static ASTNode* parse_expression(Parser* p) {
-    ASTNode* left = parse_term(p);
-    if (!left) return NULL;
+static ASTNode* parse_expression(Parser* p) { // Разбирает выражение целиком
+    ASTNode* left = parse_term(p); // Разбирает его левую часть
+    if (!left) return NULL; // Прерывает разбор при отсутствии левой части
 
-    if (check(p, TOK_EQUAL_EQUAL) || check(p, TOK_GREATER) || check(p, TOK_LESS)) {
-        return parse_binary_right(p, left, parse_term);
-    }
-    return left;
-}
+    if (check(p, TOK_EQUAL_EQUAL) || check(p, TOK_GREATER) || check(p, TOK_LESS)) { // Ищет оператор сравнения
+        return parse_binary_right(p, left, parse_term); // Собирает операцию сравнения
+    } // Завершает текущую конструкцию или блок
+    return left; // Возвращает выражение без сравнения
+} // Завершает разбор выражения
 
-static ASTNode* parse_term(Parser* p) {
-    ASTNode* left = parse_factor(p);
-    if (!left) return NULL;
+static ASTNode* parse_term(Parser* p) { // Разбирает сложение и вычитание
+    ASTNode* left = parse_factor(p); // Разбирает первый множитель
+    if (!left) return NULL; // Прерывает разбор при ошибке
 
-    while (check(p, TOK_PLUS) || check(p, TOK_MINUS)) {
-        ASTNode* node = parse_binary_right(p, left, parse_factor);
-        if (!node) return NULL;
-        left = node;
-    }
-    return left;
-}
+    while (check(p, TOK_PLUS) || check(p, TOK_MINUS)) { // Обрабатывает цепочку сложения
+        ASTNode* node = parse_binary_right(p, left, parse_factor); // Собирает очередное слагаемое
+        if (!node) return NULL; // Прерывает разбор при сбое узла
+        left = node; // Обновляет накопленное выражение
+    } // Завершает текущую конструкцию или блок
+    return left; // Возвращает разобранную сумму
+} // Завершает разбор слагаемых
 
-static ASTNode* parse_factor(Parser* p) {
-    ASTNode* left = parse_primary(p);
-    if (!left) return NULL;
+static ASTNode* parse_factor(Parser* p) { // Разбирает умножение и деление
+    ASTNode* left = parse_primary(p); // Разбирает первый атомарный элемент
+    if (!left) return NULL; // Прерывает разбор при ошибке
 
-    while (check(p, TOK_STAR) || check(p, TOK_SLASH)) {
-        ASTNode* node = parse_binary_right(p, left, parse_primary);
-        if (!node) return NULL;
-        left = node;
-    }
-    return left;
-}
+    while (check(p, TOK_STAR) || check(p, TOK_SLASH)) { // Обрабатывает цепочку умножения
+        ASTNode* node = parse_binary_right(p, left, parse_primary); // Собирает очередный множитель
+        if (!node) return NULL; // Прерывает разбор при сбое узла
+        left = node; // Обновляет накопленное произведение
+    } // Завершает текущую конструкцию или блок
+    return left; // Возвращает разобранное произведение
+} // Завершает разбор множителей
 
 // === ОБНОВЛЕНО: Добавлена обработка строк ===
-static ASTNode* parse_primary(Parser* p) {
-    if (match(p, TOK_NUMBER)) {
-        Token number = previous(p);
-        if (strchr(number.value, '.') != NULL) {
-            char* end = NULL;
-            errno = 0;
-            double value = strtod(number.value, &end);
-            if (errno == ERANGE || !end || *end != '\0' || !isfinite(value)) {
-                parser_error(p, number.line, "floating-point literal is out of range");
-                return NULL;
-            }
-            return ast_double_create(value);
-        }
-        char* end = NULL;
-        errno = 0;
-        long long value = strtoll(number.value, &end, 10);
-        if (errno == ERANGE || !end || *end != '\0') {
-            parser_error(p, number.line, "integer literal is out of range");
-            return NULL;
-        }
-        if (value < INT_MIN || value > INT_MAX) {
-            return ast_long_create((int64_t)value);
-        }
-        return ast_number_create((int)value);
-    }
+static ASTNode* parse_primary(Parser* p) { // Разбирает атомарное выражение
+    if (match(p, TOK_NUMBER)) { // Распознаёт числовой литерал
+        Token number = previous(p); // Сохраняет разобранный токен числа
+        if (strchr(number.value, '.') != NULL) { // Определяет вещественный литерал
+            char* end = NULL; // Готовит проверку конца преобразования
+            errno = 0; // Сбрасывает состояние ошибки преобразования
+            double value = strtod(number.value, &end); // Преобразует текст в вещественное число
+            if (errno == ERANGE || !end || *end != '\0' || !isfinite(value)) { // Проверяет допустимость вещественного числа
+                parser_error(p, number.line, "floating-point literal is out of range"); // Сообщает о выходе за границы
+                return NULL; // Прерывает разбор
+            } // Завершает разбор атомарного выражения
+            return ast_double_create(value); // Создаёт узел вещественного числа
+        } // Завершает текущую конструкцию или блок
+        char* end = NULL; // Готовит проверку целочисленного преобразования
+        errno = 0; // Сбрасывает состояние ошибки преобразования
+        long long value = strtoll(number.value, &end, 10); // Преобразует целое из текста
+        if (errno == ERANGE || !end || *end != '\0') { // Проверяет диапазон целого литерала
+            parser_error(p, number.line, "integer literal is out of range"); // Сообщает о выходе за границы
+            return NULL; // Прерывает разбор
+        } // Завершает текущую конструкцию или блок
+        if (value < INT_MIN || value > INT_MAX) { // Проверяет требуемый размер целого
+            return ast_long_create((int64_t)value); // Создаёт узел широкого целого
+        } // Завершает текущую конструкцию или блок
+        return ast_number_create((int)value); // Создаёт узел обычного целого
+    } // Завершает текущую конструкцию или блок
 
-    if (match(p, TOK_TRUE)) return ast_bool_create(1);
-    if (match(p, TOK_FALSE)) return ast_bool_create(0);
+    if (match(p, TOK_TRUE)) return ast_bool_create(1); // Распознаёт значение «истина»
+    if (match(p, TOK_FALSE)) return ast_bool_create(0); // Распознаёт значение «ложь»
 
     // Обработка строки "Hello"
-    if (match(p, TOK_STRING)) {
-        return ast_string_create(previous(p).value);
-    }
+    if (match(p, TOK_STRING)) { // Распознаёт строковый литерал
+        return ast_string_create(previous(p).value); // Создаёт узел строки
+    } // Завершает текущую конструкцию или блок
 
-    if (match(p, TOK_IDENT)) {
-        return ast_var_create(previous(p).value);
-    }
+    if (match(p, TOK_IDENT)) { // Распознаёт имя переменной
+        return ast_var_create(previous(p).value); // Создаёт узел ссылки на переменную
+    } // Завершает текущую конструкцию или блок
 
-    if (match(p, TOK_LPAREN)) {
-        ASTNode* expr = parse_expression(p);
-        if (!expr) return NULL;
-        if (!expect(p, TOK_RPAREN, NULL)) {
-            ast_free(expr);
-            return NULL;
-        }
-        return expr;
-    }
+    if (match(p, TOK_LPAREN)) { // Распознаёт открывающую скобку
+        ASTNode* expr = parse_expression(p); // Разбирает выражение внутри скобок
+        if (!expr) return NULL; // Прерывает разбор при ошибке выражения
+        if (!expect(p, TOK_RPAREN, NULL)) { // Требует закрывающую скобку
+            ast_free(expr); // Освобождает частично собранное выражение
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+        return expr; // Возвращает выражение в скобках
+    } // Завершает текущую конструкцию или блок
 
-    char message[128];
-    snprintf(message, sizeof(message), "expected expression but found %s",
-             token_type_name(peek(p).type));
-    parser_error(p, peek(p).line, message);
-    return NULL;
-}
+    char message[128]; // Резервирует текст ошибки выражения
+    snprintf(message, sizeof(message), "expected expression but found %s", // Формирует сообщение об ошибке
+             token_type_name(peek(p).type)); // Подставляет тип найденного токена
+    parser_error(p, peek(p).line, message); // Сообщает об ошибке на её строке
+    return NULL; // Прерывает разбор выражения
+} // Завершает текущую конструкцию или блок
 
-static ASTNode* parse_statement(Parser* p);
+static ASTNode* parse_statement(Parser* p); // Предварительно объявляет разбор операторов
 
-static BlockNode* parse_block(Parser* p) {
-    if (!expect(p, TOK_LBRACE, NULL)) return NULL;
-    BlockNode* block = ast_block_create();
+static BlockNode* parse_block(Parser* p) { // Разбирает блок операторов
+    if (!expect(p, TOK_LBRACE, NULL)) return NULL; // Требует открывающую фигурную скобку
+    BlockNode* block = ast_block_create(); // Создаёт узел блока
 
-    while (!check(p, TOK_RBRACE) && !check(p, TOK_END)) {
-        ASTNode* statement = parse_statement(p);
-        if (!statement) {
-            ast_free((ASTNode*)block);
-            return NULL;
-        }
-        ast_block_add(block, statement);
-    }
+    while (!check(p, TOK_RBRACE) && !check(p, TOK_END)) { // Разбирает до конца блока
+        ASTNode* statement = parse_statement(p); // Разбирает очередной оператор
+        if (!statement) { // Проверяет сбой оператора
+            ast_free((ASTNode*)block); // Освобождает частично собранный блок
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+        ast_block_add(block, statement); // Добавляет оператор в блок
+    } // Завершает текущую конструкцию или блок
 
-    if (!expect(p, TOK_RBRACE, NULL)) {
-        ast_free((ASTNode*)block);
-        return NULL;
-    }
-    return block;
-}
+    if (!expect(p, TOK_RBRACE, NULL)) { // Требует закрывающую скобку блока
+        ast_free((ASTNode*)block); // Освобождает блок при синтаксической ошибке
+        return NULL; // Передаёт признак ошибки
+    } // Завершает текущую конструкцию или блок
+    return block; // Возвращает разобранный блок
+} // Завершает разбор блока операторов
 
-static ASTNode* parse_if_statement(Parser* p) {
-    if (!expect(p, TOK_LPAREN, NULL)) return NULL;
-    ASTNode* condition = parse_expression(p);
-    if (!condition) return NULL;
-    if (!expect(p, TOK_RPAREN, NULL)) {
-        ast_free(condition);
-        return NULL;
-    }
+static ASTNode* parse_if_statement(Parser* p) { // Разбирает условный оператор
+    if (!expect(p, TOK_LPAREN, NULL)) return NULL; // Требует открывающую скобку условия
+    ASTNode* condition = parse_expression(p); // Разбирает условие
+    if (!condition) return NULL; // Прерывает разбор при ошибке условия
+    if (!expect(p, TOK_RPAREN, NULL)) { // Требует закрывающую скобку условия
+        ast_free(condition); // Освобождает условие при ошибке
+        return NULL; // Передаёт признак ошибки
+    } // Завершает текущую конструкцию или блок
 
-    BlockNode* then_branch = parse_block(p);
-    if (!then_branch) {
-        ast_free(condition);
-        return NULL;
-    }
+    BlockNode* then_branch = parse_block(p); // Разбирает ветку при истинном условии
+    if (!then_branch) { // Проверяет сбой основной ветки
+        ast_free(condition); // Освобождает условие
+        return NULL; // Передаёт признак ошибки
+    } // Завершает текущую конструкцию или блок
 
-    ASTNode* else_branch = NULL;
-    if (match(p, TOK_ELSE)) {
-        if (match(p, TOK_IF)) {
-            else_branch = parse_if_statement(p);
-        } else {
-            else_branch = (ASTNode*)parse_block(p);
-        }
-        if (!else_branch) {
-            ast_free(condition);
-            ast_free((ASTNode*)then_branch);
-            return NULL;
-        }
-    }
-    return ast_if_create(condition, (ASTNode*)then_branch, else_branch);
-}
+    ASTNode* else_branch = NULL; // Инициализирует отсутствующую ветку else
+    if (match(p, TOK_ELSE)) { // Проверяет наличие ветки else
+        if (match(p, TOK_IF)) { // Распознаёт цепочку else-if
+            else_branch = parse_if_statement(p); // Рекурсивно разбирает вложенное условие
+        } else { // Завершает проверку вложенного условия и начинает ветку else
+            else_branch = (ASTNode*)parse_block(p); // Разбирает обычный блок else
+        } // Завершает текущую конструкцию или блок
+        if (!else_branch) { // Проверяет сбой ветки else
+            ast_free(condition); // Освобождает условие
+            ast_free((ASTNode*)then_branch); // Освобождает основную ветку
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+    } // Завершает текущую конструкцию или блок
+    return ast_if_create(condition, (ASTNode*)then_branch, else_branch); // Создаёт узел условного оператора
+} // Завершает разбор условного оператора
 
 // === ОБНОВЛЕНО: print теперь требует скобки () ===
-static ASTNode* parse_statement(Parser* p) {
-    if (match(p, TOK_IF)) return parse_if_statement(p);
+static ASTNode* parse_statement(Parser* p) { // Разбирает один оператор
+    if (match(p, TOK_IF)) return parse_if_statement(p); // Перенаправляет разбор условия
 
-    if (match(p, TOK_RETURN)) {
-        int sign = match(p, TOK_MINUS) ? -1 : 1;
-        Token number;
-        if (!expect(p, TOK_NUMBER, &number)) return NULL;
+    if (match(p, TOK_RETURN)) { // Распознаёт оператор возврата
+        int sign = match(p, TOK_MINUS) ? -1 : 1; // Учитывает необязательный знак кода
+        Token number; // Резервирует числовой токен
+        if (!expect(p, TOK_NUMBER, &number)) return NULL; // Требует числовой литерал
 
-        char* end = NULL;
-        errno = 0;
-        long value = strtol(number.value, &end, 10);
-        if (errno == ERANGE || !end || *end != '\0' ||
-            (sign > 0 && value > INT_MAX) ||
-            (sign < 0 && value > (long)INT_MAX + 1)) {
-            parser_error(p, number.line, "main return code must be a 32-bit integer literal");
-            return NULL;
-        }
-        if (!expect(p, TOK_SEMICOLON, NULL)) return NULL;
-        return ast_return_create((int)(sign * value));
-    }
+        char* end = NULL; // Готовит проверку конца преобразования
+        errno = 0; // Сбрасывает состояние ошибки преобразования
+        long value = strtol(number.value, &end, 10); // Преобразует код возврата
+        if (errno == ERANGE || !end || *end != '\0' || // Проверяет полный разбор кода
+            (sign > 0 && value > INT_MAX) || // Проверяет положительную границу
+            (sign < 0 && value > (long)INT_MAX + 1)) { // Проверяет отрицательную границу
+            parser_error(p, number.line, "main return code must be a 32-bit integer literal"); // Сообщает о недопустимом коде
+            return NULL; // Прерывает разбор
+        } // Завершает текущую конструкцию или блок
+        if (!expect(p, TOK_SEMICOLON, NULL)) return NULL; // Требует точку с запятой
+        return ast_return_create((int)(sign * value)); // Создаёт узел возврата
+    } // Завершает текущую конструкцию или блок
 
-    if (match(p, TOK_LET)) {
-        Token name;
-        if (!expect(p, TOK_IDENT, &name)) return NULL;
-        if (!expect(p, TOK_ASSIGN, NULL)) return NULL;
+    if (match(p, TOK_LET)) { // Распознаёт объявление переменной без явного типа
+        Token name; // Резервирует имя переменной
+        if (!expect(p, TOK_IDENT, &name)) return NULL; // Требует имя переменной
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL; // Требует символ присваивания
 
-        ASTNode* value = parse_expression(p);
-        if (!value) return NULL;
-        if (!expect(p, TOK_SEMICOLON, NULL)) {
-            ast_free(value);
-            return NULL;
-        }
-        return ast_let_create(name.value, TYPE_UNKNOWN, value);
-    }
+        ASTNode* value = parse_expression(p); // Разбирает начальное значение
+        if (!value) return NULL; // Прерывает разбор при ошибке выражения
+        if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
+            ast_free(value); // Освобождает начальное значение
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+        return ast_let_create(name.value, TYPE_UNKNOWN, value); // Создаёт объявление неизвестного типа
+    } // Завершает текущую конструкцию или блок
 
-    if (match(p, TOK_INT)) {
-        Token name;
-        if (!expect(p, TOK_IDENT, &name)) return NULL;
-        if (!expect(p, TOK_ASSIGN, NULL)) return NULL;
+    if (match(p, TOK_INT)) { // Распознаёт объявление целого типа
+        Token name; // Резервирует имя переменной
+        if (!expect(p, TOK_IDENT, &name)) return NULL; // Требует имя переменной
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL; // Требует символ присваивания
 
-        ASTNode* value = parse_expression(p);
-        if (!value) return NULL;
-        if (!expect(p, TOK_SEMICOLON, NULL)) {
-            ast_free(value);
-            return NULL;
-        }
-        return ast_let_create(name.value, TYPE_INT, value);
-    }
+        ASTNode* value = parse_expression(p); // Разбирает начальное значение
+        if (!value) return NULL; // Прерывает разбор при ошибке выражения
+        if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
+            ast_free(value); // Освобождает начальное значение
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+        return ast_let_create(name.value, TYPE_INT, value); // Создаёт объявление типа int
+    } // Завершает текущую конструкцию или блок
 
-    if (match(p, TOK_SHORT)) {
-        Token name;
-        if (!expect(p, TOK_IDENT, &name)) return NULL;
-        if (!expect(p, TOK_ASSIGN, NULL)) return NULL;
+    if (match(p, TOK_SHORT)) { // Распознаёт объявление типа short
+        Token name; // Резервирует имя переменной
+        if (!expect(p, TOK_IDENT, &name)) return NULL; // Требует имя переменной
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL; // Требует символ присваивания
 
-        ASTNode* value = parse_expression(p);
-        if (!value) return NULL;
-        if (!expect(p, TOK_SEMICOLON, NULL)) {
-            ast_free(value);
-            return NULL;
-        }
-        return ast_let_create(name.value, TYPE_SHORT, value);
-    }
+        ASTNode* value = parse_expression(p); // Разбирает начальное значение
+        if (!value) return NULL; // Прерывает разбор при ошибке выражения
+        if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
+            ast_free(value); // Освобождает начальное значение
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+        return ast_let_create(name.value, TYPE_SHORT, value); // Создаёт объявление типа short
+    } // Завершает текущую конструкцию или блок
 
-    if (match(p, TOK_FLOAT)) {
-        Token name;
-        if (!expect(p, TOK_IDENT, &name)) return NULL;
-        if (!expect(p, TOK_ASSIGN, NULL)) return NULL;
+    if (match(p, TOK_FLOAT)) { // Распознаёт объявление типа float
+        Token name; // Резервирует имя переменной
+        if (!expect(p, TOK_IDENT, &name)) return NULL; // Требует имя переменной
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL; // Требует символ присваивания
 
-        ASTNode* value = parse_expression(p);
-        if (!value) return NULL;
-        if (!expect(p, TOK_SEMICOLON, NULL)) {
-            ast_free(value);
-            return NULL;
-        }
-        return ast_let_create(name.value, TYPE_FLOAT, value);
-    }
+        ASTNode* value = parse_expression(p); // Разбирает начальное значение
+        if (!value) return NULL; // Прерывает разбор при ошибке выражения
+        if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
+            ast_free(value); // Освобождает начальное значение
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+        return ast_let_create(name.value, TYPE_FLOAT, value); // Создаёт объявление типа float
+    } // Завершает текущую конструкцию или блок
 
-    if (match(p, TOK_LONG)) {
-        Token name;
-        if (!expect(p, TOK_IDENT, &name)) return NULL;
-        if (!expect(p, TOK_ASSIGN, NULL)) return NULL;
+    if (match(p, TOK_LONG)) { // Распознаёт объявление типа long
+        Token name; // Резервирует имя переменной
+        if (!expect(p, TOK_IDENT, &name)) return NULL; // Требует имя переменной
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL; // Требует символ присваивания
 
-        ASTNode* value = parse_expression(p);
-        if (!value) return NULL;
-        if (!expect(p, TOK_SEMICOLON, NULL)) {
-            ast_free(value);
-            return NULL;
-        }
-        return ast_let_create(name.value, TYPE_LONG, value);
-    }
+        ASTNode* value = parse_expression(p); // Разбирает начальное значение
+        if (!value) return NULL; // Прерывает разбор при ошибке выражения
+        if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
+            ast_free(value); // Освобождает начальное значение
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+        return ast_let_create(name.value, TYPE_LONG, value); // Создаёт объявление типа long
+    } // Завершает текущую конструкцию или блок
 
-    if (match(p, TOK_BOOL)) {
-        Token name;
-        if (!expect(p, TOK_IDENT, &name)) return NULL;
-        if (!expect(p, TOK_ASSIGN, NULL)) return NULL;
+    if (match(p, TOK_BOOL)) { // Распознаёт объявление логической переменной
+        Token name; // Резервирует имя переменной
+        if (!expect(p, TOK_IDENT, &name)) return NULL; // Требует имя переменной
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL; // Требует символ присваивания
 
-        ASTNode* value = parse_expression(p);
-        if (!value) return NULL;
-        if (!expect(p, TOK_SEMICOLON, NULL)) {
-            ast_free(value);
-            return NULL;
-        }
-        return ast_let_create(name.value, TYPE_BOOL, value);
-    }
+        ASTNode* value = parse_expression(p); // Разбирает начальное значение
+        if (!value) return NULL; // Прерывает разбор при ошибке выражения
+        if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
+            ast_free(value); // Освобождает начальное значение
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+        return ast_let_create(name.value, TYPE_BOOL, value); // Создаёт объявление типа bool
+    } // Завершает текущую конструкцию или блок
 
-    if (match(p, TOK_DOUBLE)) {
-        Token name;
-        if (!expect(p, TOK_IDENT, &name)) return NULL;
-        if (!expect(p, TOK_ASSIGN, NULL)) return NULL;
+    if (match(p, TOK_DOUBLE)) { // Распознаёт объявление вещественной переменной
+        Token name; // Резервирует имя переменной
+        if (!expect(p, TOK_IDENT, &name)) return NULL; // Требует имя переменной
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL; // Требует символ присваивания
 
-        ASTNode* value = parse_expression(p);
-        if (!value) return NULL;
-        if (!expect(p, TOK_SEMICOLON, NULL)) {
-            ast_free(value);
-            return NULL;
-        }
-        return ast_let_create(name.value, TYPE_DOUBLE, value);
-    }
+        ASTNode* value = parse_expression(p); // Разбирает начальное значение
+        if (!value) return NULL; // Прерывает разбор при ошибке выражения
+        if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
+            ast_free(value); // Освобождает начальное значение
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+        return ast_let_create(name.value, TYPE_DOUBLE, value); // Создаёт объявление типа double
+    } // Завершает текущую конструкцию или блок
 
-    if (check(p, TOK_PRINT) || check(p, TOK_PRINTLN)) {
-        int newline = match(p, TOK_PRINTLN);
-        if (!newline) match(p, TOK_PRINT);
+    if (check(p, TOK_PRINT) || check(p, TOK_PRINTLN)) { // Распознаёт оператор вывода
+        int newline = match(p, TOK_PRINTLN); // Определяет режим с переводом строки
+        if (!newline) match(p, TOK_PRINT); // Потребляет обычный оператор print
         // Если после print идет число/строка/переменная, 
         // мы можем сделать необязательные скобки (как в Python).
         // Но ты просил print("Hello"); — значит, ждем скобку.
-        if (!expect(p, TOK_LPAREN, NULL)) return NULL;
+        if (!expect(p, TOK_LPAREN, NULL)) return NULL; // Требует открывающую скобку вывода
         
-        ASTNode* value = parse_expression(p);
-        if (!value) return NULL;
+        ASTNode* value = parse_expression(p); // Разбирает выводимое выражение
+        if (!value) return NULL; // Прерывает разбор при ошибке выражения
         
-        if (!expect(p, TOK_RPAREN, NULL)) {
-            ast_free(value);
-            return NULL;
-        }
-        if (!expect(p, TOK_SEMICOLON, NULL)) {
-            ast_free(value);
-            return NULL;
-        }
-        return newline ? ast_println_create(value) : ast_print_create(value);
-    }
+        if (!expect(p, TOK_RPAREN, NULL)) { // Требует закрывающую скобку вывода
+            ast_free(value); // Освобождает выводимое выражение
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+        if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
+            ast_free(value); // Освобождает выводимое выражение
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+        return newline ? ast_println_create(value) : ast_print_create(value); // Создаёт узел нужного вывода
+    } // Завершает текущую конструкцию или блок
 
-    if (check(p, TOK_IDENT) && p->pos + 1 < p->count &&
-        is_assignment_operator(p->toks[p->pos + 1].type)) {
-        Token name = advance(p);
-        Token op = advance(p);
+    if (check(p, TOK_IDENT) && p->pos + 1 < p->count && // Проверяет имя перед присваиванием
+        is_assignment_operator(p->toks[p->pos + 1].type)) { // Проверяет допустимый оператор присваивания
+        Token name = advance(p); // Запоминает имя переменной
+        Token op = advance(p); // Запоминает оператор присваивания
 
-        ASTNode* value = parse_expression(p);
-        if (!value) return NULL;
-        if (!expect(p, TOK_SEMICOLON, NULL)) {
-            ast_free(value);
-            return NULL;
-        }
+        ASTNode* value = parse_expression(p); // Разбирает правую часть присваивания
+        if (!value) return NULL; // Прерывает разбор при ошибке выражения
+        if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
+            ast_free(value); // Освобождает правую часть
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
 
-        if (op.type != TOK_ASSIGN) {
-            const char* binary_op =
-                op.type == TOK_PLUS_ASSIGN ? "+" :
-                op.type == TOK_MINUS_ASSIGN ? "-" :
-                op.type == TOK_STAR_ASSIGN ? "*" : "/";
-            value = ast_binary_create(binary_op, ast_var_create(name.value), value);
-        }
-        return ast_assign_create(name.value, value);
-    }
+        if (op.type != TOK_ASSIGN) { // Преобразует составное присваивание
+            const char* binary_op = // Начинает выбор бинарного оператора
+                op.type == TOK_PLUS_ASSIGN ? "+" : // Выбирает сложение
+                op.type == TOK_MINUS_ASSIGN ? "-" : // Выбирает вычитание
+                op.type == TOK_STAR_ASSIGN ? "*" : "/"; // Выбирает умножение или деление
+            value = ast_binary_create(binary_op, ast_var_create(name.value), value); // Формирует выражение старого значения
+        } // Завершает текущую конструкцию или блок
+        return ast_assign_create(name.value, value); // Создаёт узел присваивания
+    } // Завершает текущую конструкцию или блок
 
-    ASTNode* expr = parse_expression(p);
-    if (!expr) return NULL;
-    if (!expect(p, TOK_SEMICOLON, NULL)) {
-        ast_free(expr);
-        return NULL;
-    }
-    return expr;
-}
+    ASTNode* expr = parse_expression(p); // Разбирает оператор-выражение
+    if (!expr) return NULL; // Прерывает разбор при ошибке выражения
+    if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
+        ast_free(expr); // Освобождает выражение
+        return NULL; // Передаёт признак ошибки
+    } // Завершает текущую конструкцию или блок
+    return expr; // Возвращает разобранное выражение
+} // Завершает текущую конструкцию или блок
 
-BlockNode* parser_parse(Parser* p) {
-    BlockNode* block = ast_block_create();
+BlockNode* parser_parse(Parser* p) { // Разбирает всю допустимую программу
+    BlockNode* block = ast_block_create(); // Создаёт корневой блок AST
 
-    if (!expect(p, TOK_INT, NULL)) {
-        ast_free((ASTNode*)block);
-        return NULL;
-    }
+    if (!expect(p, TOK_INT, NULL)) { // Требует тип возвращаемого значения
+        ast_free((ASTNode*)block); // Освобождает пустой корневой блок
+        return NULL; // Передаёт признак ошибки
+    } // Завершает текущую конструкцию или блок
 
-    Token function_name;
-    if (!expect(p, TOK_IDENT, &function_name)) {
-        ast_free((ASTNode*)block);
-        return NULL;
-    }
-    if (strcmp(function_name.value, "main") != 0) {
-        parser_error(p, function_name.line, "only the main function is supported");
-        ast_free((ASTNode*)block);
-        return NULL;
-    }
+    Token function_name; // Резервирует имя функции
+    if (!expect(p, TOK_IDENT, &function_name)) { // Требует имя функции
+        ast_free((ASTNode*)block); // Освобождает корневой блок
+        return NULL; // Передаёт признак ошибки
+    } // Завершает текущую конструкцию или блок
+    if (strcmp(function_name.value, "main") != 0) { // Разрешает только точку входа main
+        parser_error(p, function_name.line, "only the main function is supported"); // Сообщает о неподдерживаемой функции
+        ast_free((ASTNode*)block); // Освобождает корневой блок
+        return NULL; // Передаёт признак ошибки
+    } // Завершает текущую конструкцию или блок
 
-    if (!expect(p, TOK_LPAREN, NULL)) {
-        ast_free((ASTNode*)block);
-        return NULL;
-    }
-    if (match(p, TOK_VOID) && !check(p, TOK_RPAREN)) {
-        parser_error_expected(p, TOK_RPAREN);
-        ast_free((ASTNode*)block);
-        return NULL;
-    }
-    if (!expect(p, TOK_RPAREN, NULL) || !expect(p, TOK_LBRACE, NULL)) {
-        ast_free((ASTNode*)block);
-        return NULL;
-    }
+    if (!expect(p, TOK_LPAREN, NULL)) { // Требует открывающую скобку параметров
+        ast_free((ASTNode*)block); // Освобождает корневой блок
+        return NULL; // Передаёт признак ошибки
+    } // Завершает текущую конструкцию или блок
+    if (match(p, TOK_VOID) && !check(p, TOK_RPAREN)) { // Проверяет пустой список после void
+        parser_error_expected(p, TOK_RPAREN); // Сообщает о лишних параметрах
+        ast_free((ASTNode*)block); // Освобождает корневой блок
+        return NULL; // Передаёт признак ошибки
+    } // Завершает текущую конструкцию или блок
+    if (!expect(p, TOK_RPAREN, NULL) || !expect(p, TOK_LBRACE, NULL)) { // Проверяет скобки и начало тела
+        ast_free((ASTNode*)block); // Освобождает корневой блок при ошибке
+        return NULL; // Передаёт признак ошибки
+    } // Завершает текущую конструкцию или блок
 
-    while (!check(p, TOK_RBRACE) && !check(p, TOK_END)) {
-        ASTNode* stmt = parse_statement(p);
-        if (!stmt) {
-            ast_free((ASTNode*)block);
-            return NULL;
-        }
-        ast_block_add(block, stmt);
-    }
+    while (!check(p, TOK_RBRACE) && !check(p, TOK_END)) { // Разбирает тело до конца
+        ASTNode* stmt = parse_statement(p); // Разбирает очередной оператор
+        if (!stmt) { // Проверяет сбой оператора
+            ast_free((ASTNode*)block); // Освобождает частично собранный блок
+            return NULL; // Передаёт признак ошибки
+        } // Завершает текущую конструкцию или блок
+        ast_block_add(block, stmt); // Добавляет оператор в корневой блок
+    } // Завершает текущую конструкцию или блок
 
-    if (!expect(p, TOK_RBRACE, NULL) || !expect(p, TOK_END, NULL)) {
-        ast_free((ASTNode*)block);
-        return NULL;
-    }
+    if (!expect(p, TOK_RBRACE, NULL) || !expect(p, TOK_END, NULL)) { // Проверяет закрытие и конец потока
+        ast_free((ASTNode*)block); // Освобождает блок при ошибке конца
+        return NULL; // Передаёт признак ошибки
+    } // Завершает текущую конструкцию или блок
 
-    return block;
-}
+    return block; // Возвращает корневое дерево программы
+} // Завершает текущую конструкцию или блок

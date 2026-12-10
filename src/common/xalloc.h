@@ -40,9 +40,9 @@ static inline void* xmalloc(size_t size) { // Безопасный malloc | Safe
     if (!ptr) { // Если память не выделилась | If memory allocation failed
         fprintf(stderr, "fatal: out of memory (%zu bytes)\n", size); // Сообщение об ошибке | Error message
         exit(1); // Завершаем программу | Exit the program
-    }
+    } // Завершает обработку ошибки выделения памяти.
     return ptr; // Возвращаем указатель | Return pointer
-}
+} // Завершает безопасный аналог malloc.
 
 // ------------------------------------------------------------
 // xrealloc — перевыделить память (с проверкой ошибок)
@@ -53,9 +53,9 @@ static inline void* xrealloc(void* ptr, size_t size) { // Безопасный r
     if (!grown) { // Если память не выделилась | If memory allocation failed
         fprintf(stderr, "fatal: out of memory (%zu bytes)\n", size); // Сообщение об ошибке | Error message
         exit(1); // Завершаем программу | Exit the program
-    }
+    } // Завершает обработку ошибки перевыделения памяти.
     return grown; // Возвращаем новый указатель | Return new pointer
-}
+} // Завершает безопасный аналог realloc.
 
 /* Для NULL возвращает NULL — удобно для необязательных полей. */
 // For NULL returns NULL — useful for optional fields.
@@ -69,6 +69,6 @@ static inline char* xstrdup(const char* text) { // Безопасный strdup |
     char* copy = xmalloc(size); // Выделяем память под копию | Allocate memory for copy
     memcpy(copy, text, size); // Копируем строку | Copy string
     return copy; // Возвращаем копию | Return copy
-}
+} // Завершает создание копии строки.
 
 #endif // Конец include guard | End of include guard

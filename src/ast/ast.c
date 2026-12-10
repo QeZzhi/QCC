@@ -26,236 +26,236 @@
 // Вход: value — текст строки (например, "Hello")
 // Выход: указатель на созданный узел
 // ------------------------------------------------------------
-ASTNode* ast_string_create(const char* value) {
+ASTNode* ast_string_create(const char* value) { // Создаёт узел строкового литерала из текста value.
     StringNode* node = xmalloc(sizeof(StringNode)); // Выделяем память под структуру StringNode | Allocate memory for StringNode struct
     node->base.type = NODE_STRING;                  // Устанавливаем тип узла — строка | Set node type — string
     node->value = xstrdup(value);                   // Копируем строку в память узла | Copy string into node memory
     return (ASTNode*)node;                          // Возвращаем как базовый указатель ASTNode* | Return as base ASTNode* pointer
-}
+} // Завершает создание строкового узла.
 
 // ------------------------------------------------------------
 // ast_number_create — создать узел числа
 // Вход: value — целое число (например, 42)
 // Выход: указатель на созданный узел
 // ------------------------------------------------------------
-ASTNode* ast_number_create(int value) {
+ASTNode* ast_number_create(int value) { // Создаёт узел целочисленного литерала.
     NumberNode* node = xmalloc(sizeof(NumberNode)); // Выделяем память под NumberNode | Allocate memory for NumberNode
     node->base.type = NODE_NUMBER;                  // Тип узла — число | Node type — number
     node->value = value;                            // Сохраняем само значение | Store the actual value
     return (ASTNode*)node;                          // Возвращаем как ASTNode* | Return as ASTNode*
-}
+} // Завершает создание узла числа.
 
-ASTNode* ast_float_create(float value) {
-    FloatNode* node = xmalloc(sizeof(FloatNode));
-    node->base.type = NODE_FLOAT;
-    node->value = value;
-    return (ASTNode*)node;
-}
+ASTNode* ast_float_create(float value) { // Создаёт узел для литерала типа float.
+    FloatNode* node = xmalloc(sizeof(FloatNode)); // Выделяет память для полей узла float.
+    node->base.type = NODE_FLOAT; // Указывает общий обработчик AST на тип float.
+    node->value = value; // Сохраняет переданное значение.
+    return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
+} // Завершает создание узла float.
 
-ASTNode* ast_double_create(double value) {
-    DoubleNode* node = xmalloc(sizeof(DoubleNode));
-    node->base.type = NODE_DOUBLE;
-    node->value = value;
-    return (ASTNode*)node;
-}
+ASTNode* ast_double_create(double value) { // Создаёт узел для литерала типа double.
+    DoubleNode* node = xmalloc(sizeof(DoubleNode)); // Выделяет память для полей узла double.
+    node->base.type = NODE_DOUBLE; // Указывает общий обработчик AST на тип double.
+    node->value = value; // Сохраняет переданное значение.
+    return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
+} // Завершает создание узла double.
 
-ASTNode* ast_long_create(int64_t value) {
-    LongNode* node = xmalloc(sizeof(LongNode));
-    node->base.type = NODE_LONG;
-    node->value = value;
-    return (ASTNode*)node;
-}
+ASTNode* ast_long_create(int64_t value) { // Создаёт узел для 64-битного целого литерала.
+    LongNode* node = xmalloc(sizeof(LongNode)); // Выделяет память для полей узла long.
+    node->base.type = NODE_LONG; // Указывает общий обработчик AST на тип long.
+    node->value = value; // Сохраняет целое значение.
+    return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
+} // Завершает создание узла long.
 
-ASTNode* ast_bool_create(int value) {
-    BoolNode* node = xmalloc(sizeof(BoolNode));
-    node->base.type = NODE_BOOL;
-    node->value = value != 0;
-    return (ASTNode*)node;
-}
+ASTNode* ast_bool_create(int value) { // Создаёт узел для булева литерала.
+    BoolNode* node = xmalloc(sizeof(BoolNode)); // Выделяет память для полей узла bool.
+    node->base.type = NODE_BOOL; // Указывает общий обработчик AST на тип bool.
+    node->value = value != 0; // Преобразует 0 в false, любое другое значение — в true.
+    return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
+} // Завершает создание узла bool.
 
-ASTNode* ast_return_create(int value) {
-    ReturnNode* node = xmalloc(sizeof(ReturnNode));
-    node->base.type = NODE_RETURN;
-    node->value = value;
-    return (ASTNode*)node;
-}
+ASTNode* ast_return_create(int value) { // Создаёт узел оператора return для main.
+    ReturnNode* node = xmalloc(sizeof(ReturnNode)); // Выделяет память для значения return.
+    node->base.type = NODE_RETURN; // Помечает узел как оператор возврата.
+    node->value = value; // Сохраняет код завершения программы.
+    return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
+} // Завершает создание узла return.
 
 // ------------------------------------------------------------
 // ast_var_create — создать узел ссылки на переменную
 // Вход: name — имя переменной (например, "x")
 // Выход: указатель на созданный узел
 // ------------------------------------------------------------
-ASTNode* ast_var_create(const char* name) {
+ASTNode* ast_var_create(const char* name) { // Создаёт узел ссылки на переменную name.
     VarNode* node = xmalloc(sizeof(VarNode)); // Выделяем память под VarNode | Allocate memory for VarNode
     node->base.type = NODE_VAR;               // Тип узла — переменная | Node type — variable
     node->name = xstrdup(name);               // Копируем имя переменной | Copy variable name
     return (ASTNode*)node;                    // Возвращаем как ASTNode* | Return as ASTNode*
-}
+} // Завершает создание узла переменной.
 
 // ------------------------------------------------------------
 // ast_binary_create — создать узел бинарной операции
 // Вход: op — оператор ("+", "-", "*", "/"), left и right — операнды
 // Выход: указатель на созданный узел
 // ------------------------------------------------------------
-ASTNode* ast_binary_create(const char* op, ASTNode* left, ASTNode* right) {
+ASTNode* ast_binary_create(const char* op, ASTNode* left, ASTNode* right) { // Создаёт бинарное выражение из оператора и двух операндов.
     BinaryOpNode* node = xmalloc(sizeof(BinaryOpNode)); // Выделяем память | Allocate memory
     node->base.type = NODE_BINARY_OP;                   // Тип узла — операция | Node type — operation
     node->op = xstrdup(op);                             // Копируем символ оператора | Copy operator symbol
     node->left = left;                                  // Сохраняем левый операнд | Store left operand
     node->right = right;                                // Сохраняем правый операнд | Store right operand
     return (ASTNode*)node;                              // Возвращаем как ASTNode* | Return as ASTNode*
-}
+} // Завершает создание узла бинарной операции.
 
 // ------------------------------------------------------------
 // ast_let_create — создать узел объявления переменной (let)
 // Вход: name — имя переменной, value — выражение для присвоения
 // Выход: указатель на созданный узел
 // ------------------------------------------------------------
-ASTNode* ast_let_create(const char* name, ValueType type, ASTNode* value) {
+ASTNode* ast_let_create(const char* name, ValueType type, ASTNode* value) { // Создаёт объявление name типа type со значением value.
     LetNode* node = xmalloc(sizeof(LetNode)); // Выделяем память | Allocate memory
     node->base.type = NODE_LET;               // Тип узла — let | Node type — let
     node->name = xstrdup(name);               // Копируем имя переменной | Copy variable name
     node->type = type;                        // Сохраняем тип переменной | Store variable type
     node->value = value;                      // Сохраняем выражение справа | Store right-hand expression
     return (ASTNode*)node;                    // Возвращаем как ASTNode* | Return as ASTNode*
-}
+} // Завершает создание узла объявления.
 
-ASTNode* ast_assign_create(const char* name, ASTNode* value) {
-    AssignNode* node = xmalloc(sizeof(AssignNode));
-    node->base.type = NODE_ASSIGN;
-    node->name = xstrdup(name);
-    node->value = value;
-    return (ASTNode*)node;
-}
+ASTNode* ast_assign_create(const char* name, ASTNode* value) { // Создаёт узел присваивания переменной.
+    AssignNode* node = xmalloc(sizeof(AssignNode)); // Выделяет память для имени и правого выражения.
+    node->base.type = NODE_ASSIGN; // Помечает базовую часть как присваивание.
+    node->name = xstrdup(name); // Копирует имя переменной, которой присваивается значение.
+    node->value = value; // Сохраняет AST правой части как дочерний узел.
+    return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
+} // Завершает создание узла присваивания.
 
 // ------------------------------------------------------------
 // ast_print_create — создать узел вывода (print)
 // Вход: value — выражение, которое нужно вывести
 // Выход: указатель на созданный узел
 // ------------------------------------------------------------
-static ASTNode* ast_print_create_with_newline(ASTNode* value, int newline) {
-    PrintNode* node = xmalloc(sizeof(PrintNode)); // Выделяем память | Allocate memory
-    node->base.type = NODE_PRINT;                 // Тип узла — print | Node type — print
-    node->value = value;                          // Сохраняем выводимое выражение | Store expression to print
-    node->newline = newline;
-    return (ASTNode*)node;                        // Возвращаем как ASTNode* | Return as ASTNode*
-}
+static ASTNode* ast_print_create_with_newline(ASTNode* value, int newline) { // Общий конструктор print и println.
+    PrintNode* node = xmalloc(sizeof(PrintNode)); // Выделяет память для инструкции вывода.
+    node->base.type = NODE_PRINT; // Помечает узел как инструкцию вывода.
+    node->value = value; // Сохраняет выражение, которое нужно вывести.
+    node->newline = newline; // Сохраняет флаг переноса строки после вывода.
+    return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
+} // Завершает общий конструктор вывода.
 
-ASTNode* ast_print_create(ASTNode* value) {
-    return ast_print_create_with_newline(value, 0);
-}
+ASTNode* ast_print_create(ASTNode* value) { // Создаёт узел обычного print.
+    return ast_print_create_with_newline(value, 0); // Передаёт флаг, запрещающий автоматический перенос.
+} // Завершает создание узла print.
 
-ASTNode* ast_println_create(ASTNode* value) {
-    return ast_print_create_with_newline(value, 1);
-}
+ASTNode* ast_println_create(ASTNode* value) { // Создаёт узел println.
+    return ast_print_create_with_newline(value, 1); // Передаёт флаг, включающий перенос строки.
+} // Завершает создание узла println.
 
-ASTNode* ast_if_create(ASTNode* condition, ASTNode* then_branch, ASTNode* else_branch) {
-    IfNode* node = xmalloc(sizeof(IfNode));
-    node->base.type = NODE_IF;
-    node->condition = condition;
-    node->then_branch = then_branch;
-    node->else_branch = else_branch;
-    return (ASTNode*)node;
-}
+ASTNode* ast_if_create(ASTNode* condition, ASTNode* then_branch, ASTNode* else_branch) { // Создаёт узел условия if.
+    IfNode* node = xmalloc(sizeof(IfNode)); // Выделяет память для условия и двух веток.
+    node->base.type = NODE_IF; // Помечает узел как условную инструкцию.
+    node->condition = condition; // Сохраняет выражение, определяющее выбранную ветку.
+    node->then_branch = then_branch; // Сохраняет блок, выполняемый при истинном условии.
+    node->else_branch = else_branch; // Сохраняет ветку else или вложенный if; NULL означает, что else нет.
+    return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
+} // Завершает создание узла условия.
 
 // ------------------------------------------------------------
 // ast_block_create — создать пустой блок операторов
 // Выход: указатель на созданный BlockNode
 // ------------------------------------------------------------
-BlockNode* ast_block_create(void) {
-    BlockNode* block = xmalloc(sizeof(BlockNode)); // Выделяем память | Allocate memory
-    block->base.type = NODE_BLOCK;                 // Тип узла — блок | Node type — block
-    block->capacity = 8;                           // Начальная ёмкость массива | Initial array capacity
-    block->count = 0;                              // Пока нет ни одного оператора | No statements yet
-    block->statements = xmalloc(sizeof(ASTNode*) * (size_t)block->capacity); // Выделяем массив под операторы | Allocate array for statements
-    return block;                                  // Возвращаем блок | Return block
-}
+BlockNode* ast_block_create(void) { // Создаёт пустой список операторов для тела функции или ветки условия.
+    BlockNode* block = xmalloc(sizeof(BlockNode)); // Выделяет память для структуры блока.
+    block->base.type = NODE_BLOCK; // Помечает базовую часть как узел-блок.
+    block->capacity = 8; // Задаёт начальное число мест в массиве операторов.
+    block->count = 0; // Указывает, что блок пока пуст.
+    block->statements = xmalloc(sizeof(ASTNode*) * (size_t)block->capacity); // Выделяет начальный массив указателей на AST-узлы.
+    return block; // Возвращает готовый пустой блок.
+} // Завершает создание блока.
 
 // ------------------------------------------------------------
 // ast_block_add — добавить оператор в блок
 // Вход: block — блок, stmt — добавляемый оператор
 // ------------------------------------------------------------
-void ast_block_add(BlockNode* block, ASTNode* stmt) {
-    if (block->count >= block->capacity) { // Если места в массиве нет | If no space in array
-        block->capacity *= 2;              // Увеличиваем ёмкость в 2 раза | Double the capacity
-        block->statements = xrealloc(block->statements,
-                                     sizeof(ASTNode*) * (size_t)block->capacity); // Расширяем массив | Resize array
-    }
-    block->statements[block->count++] = stmt; // Добавляем оператор в конец | Add statement to the end
-}
+void ast_block_add(BlockNode* block, ASTNode* stmt) { // Добавляет оператор stmt в конец блока.
+    if (block->count >= block->capacity) { // Проверяет, заполнен ли массив операторов.
+        block->capacity *= 2; // Удваивает вместимость, если свободного места не осталось.
+        block->statements = xrealloc(block->statements, // Перевыделяет память под массив новой вместимости.
+                                     sizeof(ASTNode*) * (size_t)block->capacity); // Сохраняет прежние элементы и добавляет место.
+    } // Завершает проверку необходимости расширить массив.
+    block->statements[block->count++] = stmt; // Сохраняет узел и увеличивает число операторов.
+} // Завершает добавление оператора в блок.
 
 // ------------------------------------------------------------
 // ast_free — рекурсивно освободить память узла и всех его потомков
 // Вход: node — узел, который нужно удалить
 // ------------------------------------------------------------
-void ast_free(ASTNode* node) {
-    if (!node) return; // Защита от NULL | NULL protection
+void ast_free(ASTNode* node) { // Освобождает узел AST и все ресурсы, которыми он владеет.
+    if (!node) return; // Ничего не делает для пустого указателя, чтобы поддерживать рекурсивную очистку.
     
-    switch (node->type) {
-        case NODE_STRING: // Строковый литерал | String literal
-            free(((StringNode*)node)->value); // Освобождаем текст строки | Free the string text
-            break;
+    switch (node->type) { // Выбирает поля для очистки по типу конкретного узла.
+        case NODE_STRING: // Обрабатывает узел строкового литерала.
+            free(((StringNode*)node)->value); // Освобождает отдельно выделенный текст строки.
+            break; // Завершает обработку строкового узла.
         
-        case NODE_FLOAT:
-        case NODE_DOUBLE:
-        case NODE_LONG:
-        case NODE_BOOL:
-        case NODE_RETURN:
-            break;
+        case NODE_FLOAT: // Значение float хранится внутри структуры узла.
+        case NODE_DOUBLE: // Значение double также хранится внутри структуры.
+        case NODE_LONG: // Значение long также не выделяется отдельно.
+        case NODE_BOOL: // Значение bool не требует отдельной очистки.
+        case NODE_RETURN: // Код возврата хранится прямо в структуре.
+            break; // Для этих узлов достаточно освободить саму структуру ниже.
         
-        case NODE_VAR: // Переменная | Variable
-            free(((VarNode*)node)->name); // Освобождаем имя переменной | Free variable name
-            break;
+        case NODE_VAR: // Обрабатывает ссылку на переменную.
+            free(((VarNode*)node)->name); // Освобождает скопированное имя переменной.
+            break; // Завершает обработку узла переменной.
         
-        case NODE_BINARY_OP: { // Бинарная операция | Binary operation
-            BinaryOpNode* n = (BinaryOpNode*)node;
-            free(n->op);          // Освобождаем символ оператора | Free operator symbol
-            ast_free(n->left);    // Рекурсивно освобождаем левый операнд | Recursively free left operand
-            ast_free(n->right);   // Рекурсивно освобождаем правый операнд | Recursively free right operand
-            break;
-        }
+        case NODE_BINARY_OP: { // Обрабатывает бинарное выражение с двумя дочерними узлами.
+            BinaryOpNode* n = (BinaryOpNode*)node; // Приводит общий указатель к структуре бинарной операции.
+            free(n->op); // Освобождает скопированный знак операции.
+            ast_free(n->left); // Рекурсивно освобождает левый операнд и его поддерево.
+            ast_free(n->right); // Рекурсивно освобождает правый операнд и его поддерево.
+            break; // Завершает обработку бинарного узла.
+        } // Завершает отдельную ветку NODE_BINARY_OP.
         
-        case NODE_ASSIGN: { // Присваивание | Assignment
-            AssignNode* n = (AssignNode*)node;
-            free(n->name);        // Освобождаем имя | Free name
-            ast_free(n->value);   // Рекурсивно освобождаем значение | Recursively free value
-            break;
-        }
+        case NODE_ASSIGN: { // Обрабатывает присваивание переменной.
+            AssignNode* n = (AssignNode*)node; // Приводит общий указатель к структуре присваивания.
+            free(n->name); // Освобождает скопированное имя переменной.
+            ast_free(n->value); // Рекурсивно освобождает AST правой части.
+            break; // Завершает обработку узла присваивания.
+        } // Завершает отдельную ветку NODE_ASSIGN.
         
-        case NODE_LET: { // Объявление переменной (let) | Let declaration
-            LetNode* n = (LetNode*)node;
-            free(n->name);        // Освобождаем имя | Free name
-            ast_free(n->value);   // Рекурсивно освобождаем значение | Recursively free value
-            break;
-        }
+        case NODE_LET: { // Обрабатывает объявление с инициализирующим выражением.
+            LetNode* n = (LetNode*)node; // Приводит общий указатель к структуре объявления.
+            free(n->name); // Освобождает скопированное имя переменной.
+            ast_free(n->value); // Рекурсивно освобождает AST инициализатора.
+            break; // Завершает обработку объявления.
+        } // Завершает отдельную ветку NODE_LET.
         
-        case NODE_PRINT: { // Вывод | Print
-            PrintNode* n = (PrintNode*)node;
-            ast_free(n->value);   // Рекурсивно освобождаем выводимое выражение | Recursively free printed expression
-            break;
-        }
+        case NODE_PRINT: { // Обрабатывает инструкцию print или println.
+            PrintNode* n = (PrintNode*)node; // Приводит общий указатель к структуре инструкции вывода.
+            ast_free(n->value); // Рекурсивно освобождает выражение, которое печаталось.
+            break; // Завершает обработку узла вывода.
+        } // Завершает отдельную ветку NODE_PRINT.
 
-        case NODE_IF: {
-            IfNode* n = (IfNode*)node;
-            ast_free(n->condition);
-            ast_free(n->then_branch);
-            ast_free(n->else_branch);
-            break;
-        }
+        case NODE_IF: { // Обрабатывает условную инструкцию и обе её ветки.
+            IfNode* n = (IfNode*)node; // Приводит общий указатель к структуре условия.
+            ast_free(n->condition); // Освобождает выражение условия.
+            ast_free(n->then_branch); // Освобождает блок, выполняемый при true.
+            ast_free(n->else_branch); // Освобождает else-блок или вложенный if; NULL безопасен.
+            break; // Завершает обработку условного узла.
+        } // Завершает отдельную ветку NODE_IF.
         
-        case NODE_BLOCK: { // Блок операторов | Block of statements
-            BlockNode* n = (BlockNode*)node;
-            for (int i = 0; i < n->count; i++) {
-                ast_free(n->statements[i]); // Освобождаем каждый оператор | Free each statement
-            }
-            free(n->statements); // Освобождаем сам массив | Free the array itself
-            break;
-        }
+        case NODE_BLOCK: { // Обрабатывает список операторов, принадлежащих блоку.
+            BlockNode* n = (BlockNode*)node; // Приводит общий указатель к структуре блока.
+            for (int i = 0; i < n->count; i++) { // Перебирает только добавленные в блок узлы.
+                ast_free(n->statements[i]); // Освобождает текущий оператор и всё его поддерево.
+            } // Завершает перебор операторов блока.
+            free(n->statements); // Освобождает массив указателей после очистки его элементов.
+            break; // Завершает обработку узла-блока.
+        } // Завершает отдельную ветку NODE_BLOCK.
         
-        case NODE_NUMBER: // Число | Number
-        default:          // Остальные узлы не требуют дополнительной очистки | Other nodes require no extra cleanup
-            break;
-    }
+        case NODE_NUMBER: // Целое значение хранится прямо в структуре узла.
+        default: // Для остальных типов здесь не задана отдельная очистка полей.
+            break; // Завершает switch без дополнительной очистки полей.
+    } // Завершает выбор очистки по типу узла.
     
-    free(node); // Освобождаем сам узел | Free the node itself
-}
+    free(node); // Освобождает саму структуру после её полей и дочерних узлов.
+} // Завершает рекурсивное освобождение одного узла AST.

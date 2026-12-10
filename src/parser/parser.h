@@ -33,16 +33,16 @@ typedef struct { // Структура парсера | Parser struct
 // ------------------------------------------------------------
 
 // Создать парсер для массива токенов | Create parser for token array
-Parser* parser_create(Token* tokens, int count);
+Parser* parser_create(Token* tokens, int count); // Создаёт парсер для списка токенов
 
 // Освободить память парсера | Free parser memory
-void parser_destroy(Parser* parser);
+void parser_destroy(Parser* parser); // Освобождает память парсера
 
 /* Возвращает NULL при синтаксической ошибке: сообщение уже напечатано
    в stderr, процесс не завершается. */
 // Returns NULL on syntax error: message already printed
 // to stderr, process does not exit.
 // Разобрать весь исходник в блок AST | Parse entire source into AST block
-BlockNode* parser_parse(Parser* parser);
+BlockNode* parser_parse(Parser* parser); // Разбирает исходник в корневой блок AST
 
 #endif // Конец include guard | End of include guard

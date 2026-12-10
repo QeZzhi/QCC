@@ -31,7 +31,7 @@ Bytecode* qcc_compile(const char* source) { // Компиляция | Compile
         tokens_free(tokens, token_count); // Освобождаем токены | Free tokens
         lexer_destroy(lexer); // Освобождаем лексер | Free lexer
         return NULL; // Возвращаем NULL | Return NULL
-    }
+    } // Конец ветки обработки лексической ошибки
 
     Parser* parser = parser_create(tokens, token_count); // Создаём парсер | Create parser
     BlockNode* ast = parser_parse(parser); // Разбираем в AST | Parse into AST
@@ -48,4 +48,4 @@ Bytecode* qcc_compile(const char* source) { // Компиляция | Compile
     lexer_destroy(lexer); // Освобождаем лексер | Free lexer
 
     return bc; // Возвращаем байт-код | Return bytecode
-}
+} // Конец компиляции исходника

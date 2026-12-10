@@ -39,28 +39,28 @@ void bytecode_add(Bytecode* bc, OpCode op, const char* arg) { // Функция 
     if (bc->count >= bc->capacity) { // Если места в массиве нет | If no space in array
         bc->capacity *= 2; // Увеличиваем ёмкость в 2 раза | Double the capacity
         bc->instructions = xrealloc(bc->instructions,
-                                    sizeof(Instruction) * (size_t)bc->capacity); // Расширяем массив | Resize array
+                                    sizeof(Instruction) * (size_t)bc->capacity); // Выделяем память большего размера и заменяем массив
     } // Скобка закрывающая тело if проверки | Bracket covering the body of the check if
     bc->instructions[bc->count].op = op; // Записываем код операции | Write operation code
     bc->instructions[bc->count].arg = xstrdup(arg); // Копируем аргумент | Copy argument
     bc->count++; // Увеличиваем счётчик инструкций | Increment instruction counter
 } // Скобка закрывающая тело функции bytecode_add | Bracket covering the body of the function bytecode_add
 
-int bytecode_patch_jump(Bytecode* bc, int instruction_index, int target_index) {
-    if (!bc || instruction_index < 0 || instruction_index >= bc->count ||
-        target_index < 0 || target_index > bc->count) {
-        return 0;
-    }
+int bytecode_patch_jump(Bytecode* bc, int instruction_index, int target_index) { // Исправляет аргумент условного или безусловного перехода
+    if (!bc || instruction_index < 0 || instruction_index >= bc->count || // Проверяем указатель и индекс инструкции
+        target_index < 0 || target_index > bc->count) { // Проверяем допустимость целевого индекса
+        return 0; // Сообщаем об ошибке исправления
+    } // Завершаем проверку индексов и указателя
 
-    OpCode op = bc->instructions[instruction_index].op;
-    if (op != OP_JUMP && op != OP_JUMP_IF_FALSE) return 0;
+    OpCode op = bc->instructions[instruction_index].op; // Получаем тип инструкции перехода
+    if (op != OP_JUMP && op != OP_JUMP_IF_FALSE) return 0; // Исправлять можно только переходы
 
-    char target[32];
-    snprintf(target, sizeof(target), "%d", target_index);
-    free(bc->instructions[instruction_index].arg);
-    bc->instructions[instruction_index].arg = xstrdup(target);
-    return 1;
-}
+    char target[32]; // Резервируем буфер номера цели
+    snprintf(target, sizeof(target), "%d", target_index); // Преобразуем индекс цели в текст
+    free(bc->instructions[instruction_index].arg); // Освобождаем старый аргумент перехода
+    bc->instructions[instruction_index].arg = xstrdup(target); // Записываем новый аргумент цели
+    return 1; // Сообщаем об успешном исправлении
+} // Завершаем исправление аргумента перехода
 
 // ------------------------------------------------------------
 // bytecode_free — освободить память байт-кода
@@ -90,21 +90,21 @@ static const char* opcode_name(OpCode op) { // Функция получения
         case OP_PRINT: return "PRINT"; // Вывод | Print
         case OP_PRINT_STR: return "PRINT_STR"; // Вывод строки | Print string
         case OP_HALT:  return "HALT"; // Остановка | Halt
-        case OP_PUSH_FLOAT: return "PUSH_FLOAT";
-        case OP_TO_FLOAT: return "TO_FLOAT";
-        case OP_PUSH_LONG: return "PUSH_LONG";
-        case OP_TO_LONG: return "TO_LONG";
-        case OP_PUSH_BOOL: return "PUSH_BOOL";
-        case OP_TO_BOOL: return "TO_BOOL";
-        case OP_PUSH_DOUBLE: return "PUSH_DOUBLE";
-        case OP_TO_DOUBLE: return "TO_DOUBLE";
-        case OP_EXIT: return "EXIT";
-        case OP_NEWLINE: return "NEWLINE";
-        case OP_EQ: return "EQ";
-        case OP_GT: return "GT";
-        case OP_LT: return "LT";
-        case OP_JUMP: return "JUMP";
-        case OP_JUMP_IF_FALSE: return "JUMP_IF_FALSE";
+        case OP_PUSH_FLOAT: return "PUSH_FLOAT"; // Поместить float
+        case OP_TO_FLOAT: return "TO_FLOAT"; // Преобразовать к float
+        case OP_PUSH_LONG: return "PUSH_LONG"; // Поместить long
+        case OP_TO_LONG: return "TO_LONG"; // Преобразовать к long
+        case OP_PUSH_BOOL: return "PUSH_BOOL"; // Поместить bool
+        case OP_TO_BOOL: return "TO_BOOL"; // Преобразовать к bool
+        case OP_PUSH_DOUBLE: return "PUSH_DOUBLE"; // Поместить double
+        case OP_TO_DOUBLE: return "TO_DOUBLE"; // Преобразовать к double
+        case OP_EXIT: return "EXIT"; // Завершить выполнение
+        case OP_NEWLINE: return "NEWLINE"; // Перевести строку
+        case OP_EQ: return "EQ"; // Сравнить на равенство
+        case OP_GT: return "GT"; // Сравнить больше
+        case OP_LT: return "LT"; // Сравнить меньше
+        case OP_JUMP: return "JUMP"; // Выполнить переход
+        case OP_JUMP_IF_FALSE: return "JUMP_IF_FALSE"; // Перейти при ложном значении
     } // Скобка закрывающая проверку switch | Bracket that closes the switch check |
     return "???"; // Неизвестная операция | Unknown operation
 } // Скобка закрывающая тело массива opcode_name | Bracket covering the body of the opcode_name array
