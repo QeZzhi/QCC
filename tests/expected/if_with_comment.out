@@ -1,0 +1,14 @@
+   0  PUSH  7
+   1  STORE value
+   2  LOAD  value
+   3  PUSH  7
+   4  EQ   
+   5  JUMP_IF_FALSE 10
+   6  PUSH_STRING if works
+   7  PRINT
+   8  NEWLINE
+   9  JUMP  13
+  10  PUSH_STRING wrong branch
+  11  PRINT
+  12  NEWLINE
+  13  EXIT  0

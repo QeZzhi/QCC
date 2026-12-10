@@ -111,7 +111,7 @@ ASTNode* ast_binary_create(const char* op, ASTNode* left, ASTNode* right) { // �
     node->left = left;                                  // Сохраняем левый операнд | Store left operand
     node->right = right;                                // Сохраняем правый операнд | Store right operand
     return (ASTNode*)node;                              // Возвращаем как ASTNode* | Return as ASTNode*
-} // Завершает создание узла бинарной операции.
+} // Завершает создание узла бинарной операциfи.
 
 // ------------------------------------------------------------
 // ast_let_create — создать узел объявления переменной (let)
