@@ -1,0 +1,13 @@
+   0  PUSH_FLOAT 1
+   1  PUSH_FLOAT 4
+   2  DIV  
+   3  TO_FLOAT
+   4  STORE ratio
+   5  LOAD  ratio
+   6  PUSH_FLOAT 2.5
+   7  ADD  
+   8  TO_FLOAT
+   9  STORE result
+  10  LOAD  result
+  11  PRINT
+  12  HALT

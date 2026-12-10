@@ -1,3 +1,2 @@
-let a = 5;
-let b = 4;
-print(5+4);
+short a = 5;
+print(a);

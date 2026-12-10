@@ -68,6 +68,8 @@ static const char* opcode_name(OpCode op) { // Функция получения
         case OP_PRINT: return "PRINT"; // Вывод | Print
         case OP_PRINT_STR: return "PRINT_STR"; // Вывод строки | Print string
         case OP_HALT:  return "HALT"; // Остановка | Halt
+        case OP_PUSH_FLOAT: return "PUSH_FLOAT";
+        case OP_TO_FLOAT: return "TO_FLOAT";
     } // Скобка закрывающая проверку switch | Bracket that closes the switch check |
     return "???"; // Неизвестная операция | Unknown operation
 } // Скобка закрывающая тело массива opcode_name | Bracket covering the body of the opcode_name array

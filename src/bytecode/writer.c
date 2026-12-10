@@ -5,6 +5,16 @@
 
 #define QEZVM_MAGIC 0x515A564D // "QZVM"
 
+static int write_u32_le(FILE* file, uint32_t value) {
+    uint8_t bytes[4] = {
+        (uint8_t)(value),
+        (uint8_t)(value >> 8),
+        (uint8_t)(value >> 16),
+        (uint8_t)(value >> 24)
+    };
+    return fwrite(bytes, sizeof(bytes), 1, file) == 1;
+}
+
 int bytecode_write_file(const Bytecode* bc, const char* filename) {
     FILE* file = fopen(filename, "wb");
     if (!file) return 0;
@@ -27,15 +37,32 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) {
 
         // Записываем аргумент ТОЛЬКО если он есть в опкоде
         if (ins->op == OP_PUSH) {
-            int32_t val = atoi(ins->arg ? ins->arg : "0");
-            fwrite(&val, sizeof(int32_t), 1, file);
+            int32_t val = (int32_t)strtol(ins->arg ? ins->arg : "0", NULL, 10);
+            if (!write_u32_le(file, (uint32_t)val)) {
+                fclose(file);
+                return 0;
+            }
+        } else if (ins->op == OP_PUSH_FLOAT) {
+            float value = strtof(ins->arg ? ins->arg : "0", NULL);
+            uint32_t bits;
+            memcpy(&bits, &value, sizeof(bits));
+            if (!write_u32_le(file, bits)) {
+                fclose(file);
+                return 0;
+            }
         } 
         // === ОБНОВЛЕНО: Добавлен OP_PRINT_STR ===
         else if (ins->op == OP_LOAD || ins->op == OP_STORE || ins->op == OP_PRINT_STR) {
             uint32_t len = ins->arg ? (uint32_t)strlen(ins->arg) : 0;
-            fwrite(&len, sizeof(uint32_t), 1, file);
+            if (!write_u32_le(file, len)) {
+                fclose(file);
+                return 0;
+            }
             if (len > 0) {
-                fwrite(ins->arg, 1, len, file);
+                if (fwrite(ins->arg, 1, len, file) != len) {
+                    fclose(file);
+                    return 0;
+                }
             }
         }
         // Для OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_PRINT, OP_HALT 

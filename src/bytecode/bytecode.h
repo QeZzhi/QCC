@@ -22,7 +22,9 @@ typedef enum {
     OP_DIV,    
     OP_PRINT,  // Вывод числа
     OP_PRINT_STR, // Вывод строки
-    OP_HALT
+    OP_HALT,
+    OP_PUSH_FLOAT,
+    OP_TO_FLOAT
 } OpCode;
 // ------------------------------------------------------------
 // Instruction — одна инструкция байт-кода

@@ -13,10 +13,13 @@
 // Каждый токен имеет свой тип (число, имя, оператор)
 // ------------------------------------------------------------
 typedef enum {
-    TOK_LET, 
+    TOK_LET,
+    TOK_INT,
+    TOK_SHORT,
+    TOK_FLOAT,
     TOK_IDENT, 
     TOK_NUMBER, 
-    TOK_STRING, // <--- Добавили TOK_STRING
+    TOK_STRING,
     TOK_ASSIGN, 
     TOK_PLUS, 
     TOK_MINUS, 
@@ -31,7 +34,7 @@ typedef enum {
     TOK_LBRACE, 
     TOK_RBRACE, 
     TOK_SEMICOLON, 
-    TOK_COMMA, // <--- Добавили TOK_COMMA
+    TOK_COMMA,
     TOK_END
 } TokenType;
 
