@@ -1,0 +1,21 @@
+   0  PUSH_BOOL 1
+   1  TO_BOOL
+   2  STORE yes
+   3  PUSH_BOOL 0
+   4  TO_BOOL
+   5  STORE no
+   6  PUSH  1
+   7  TO_BOOL
+   8  STORE from_one
+   9  PUSH  0
+  10  TO_BOOL
+  11  STORE from_zero
+  12  LOAD  yes
+  13  PRINT
+  14  LOAD  no
+  15  PRINT
+  16  LOAD  from_one
+  17  PRINT
+  18  LOAD  from_zero
+  19  PRINT
+  20  EXIT  0

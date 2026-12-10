@@ -1,0 +1,20 @@
+   0  PUSH_STRING Hello
+   1  STORE message
+   2  PUSH_CHAR 65
+   3  STORE letter
+   4  LOAD  message
+   5  PRINT
+   6  NEWLINE
+   7  LOAD  letter
+   8  PRINT
+   9  PUSH_CHAR 39
+  10  STORE letter
+  11  LOAD  letter
+  12  PRINT
+  13  NEWLINE
+  14  PUSH_STRING Qora
+  15  STORE message
+  16  LOAD  message
+  17  PRINT
+  18  NEWLINE
+  19  EXIT  0

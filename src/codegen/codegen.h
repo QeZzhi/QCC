@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
+ * File: codegen.h
+ * Created: 2026-12-10 11:30
+ */
+
 // ============================================================
 // codegen.h — заголовок генератора байт-кода для QCC
 // Здесь описаны функции для превращения AST в байт-код.
@@ -8,8 +14,8 @@
 #ifndef QCC_CODEGEN_H // Если QCC_CODEGEN_H ещё не определён | If QCC_CODEGEN_H is not defined yet
 #define QCC_CODEGEN_H // Определяем QCC_CODEGEN_H | Define QCC_CODEGEN_H
 
-#include "ast/ast.h"           // Нужны типы AST (BlockNode, ASTNode) | Need AST types (BlockNode, ASTNode)
-#include "bytecode/bytecode.h" // Нужен тип Bytecode | Need Bytecode type
+#include "../ast/ast.h"           // Нужны типы AST (BlockNode, ASTNode) | Need AST types (BlockNode, ASTNode)
+#include "../bytecode/bytecode.h" // Нужен тип Bytecode | Need Bytecode type
 
 /* Возвращает NULL, если генерация невозможна (сообщение уже в stderr). */
 // Returns NULL if generation is impossible (message already in stderr).
