@@ -66,6 +66,12 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) {
                 fclose(file);
                 return 0;
             }
+        } else if (ins->op == OP_PUSH_BOOL) {
+            uint8_t value = (uint8_t)(ins->arg && ins->arg[0] == '1');
+            if (fwrite(&value, sizeof(value), 1, file) != 1) {
+                fclose(file);
+                return 0;
+            }
         } 
         // === ОБНОВЛЕНО: Добавлен OP_PRINT_STR ===
         else if (ins->op == OP_LOAD || ins->op == OP_STORE || ins->op == OP_PRINT_STR) {

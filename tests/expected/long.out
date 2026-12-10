@@ -8,9 +8,9 @@
    7  STORE result
    8  LOAD  result
    9  PRINT
-   10  PUSH_LONG 9223372036854775807
-   11  TO_LONG
-   12  STORE maximum
-   13  LOAD  maximum
-   14  PRINT
-   15  HALT 
+  10  PUSH_LONG 9223372036854775807
+  11  TO_LONG
+  12  STORE maximum
+  13  LOAD  maximum
+  14  PRINT
+  15  HALT 

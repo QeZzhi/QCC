@@ -131,6 +131,9 @@ static ASTNode* parse_primary(Parser* p) {
         return ast_number_create((int)value);
     }
 
+    if (match(p, TOK_TRUE)) return ast_bool_create(1);
+    if (match(p, TOK_FALSE)) return ast_bool_create(0);
+
     // Обработка строки "Hello"
     if (match(p, TOK_STRING)) {
         return ast_string_create(previous(p).value);
@@ -227,6 +230,20 @@ static ASTNode* parse_statement(Parser* p) {
             return NULL;
         }
         return ast_let_create(name.value, TYPE_LONG, value);
+    }
+
+    if (match(p, TOK_BOOL)) {
+        Token name;
+        if (!expect(p, TOK_IDENT, &name)) return NULL;
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL;
+
+        ASTNode* value = parse_expression(p);
+        if (!value) return NULL;
+        if (!expect(p, TOK_SEMICOLON, NULL)) {
+            ast_free(value);
+            return NULL;
+        }
+        return ast_let_create(name.value, TYPE_BOOL, value);
     }
 
     if (match(p, TOK_PRINT)) {

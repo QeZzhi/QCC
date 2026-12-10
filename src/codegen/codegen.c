@@ -42,6 +42,12 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
             bytecode_add(bc, OP_PUSH_LONG, buf);
             return 0;
         }
+
+        case NODE_BOOL: {
+            const BoolNode* n = (const BoolNode*)node;
+            bytecode_add(bc, OP_PUSH_BOOL, n->value ? "1" : "0");
+            return 0;
+        }
         
         case NODE_STRING: {
             const StringNode* n = (const StringNode*)node;
@@ -63,6 +69,7 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
             if (gen_node(bc, n->value) != 0) return -1; // Сначала генерируем выражение справа | First generate right expression
             if (n->type == TYPE_FLOAT) bytecode_add(bc, OP_TO_FLOAT, "");
             if (n->type == TYPE_LONG) bytecode_add(bc, OP_TO_LONG, "");
+            if (n->type == TYPE_BOOL) bytecode_add(bc, OP_TO_BOOL, "");
             bytecode_add(bc, OP_STORE, n->name); // Потом сохраняем в переменную | Then store to variable
             return 0; // Успех | Success
         }
