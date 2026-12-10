@@ -15,6 +15,14 @@ static int write_u32_le(FILE* file, uint32_t value) {
     return fwrite(bytes, sizeof(bytes), 1, file) == 1;
 }
 
+static int write_u64_le(FILE* file, uint64_t value) {
+    uint8_t bytes[8];
+    for (unsigned int i = 0; i < 8; i++) {
+        bytes[i] = (uint8_t)(value >> (i * 8));
+    }
+    return fwrite(bytes, sizeof(bytes), 1, file) == 1;
+}
+
 int bytecode_write_file(const Bytecode* bc, const char* filename) {
     FILE* file = fopen(filename, "wb");
     if (!file) return 0;
@@ -47,6 +55,14 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) {
             uint32_t bits;
             memcpy(&bits, &value, sizeof(bits));
             if (!write_u32_le(file, bits)) {
+                fclose(file);
+                return 0;
+            }
+        } else if (ins->op == OP_PUSH_LONG) {
+            int64_t value = (int64_t)strtoll(ins->arg ? ins->arg : "0", NULL, 10);
+            uint64_t bits;
+            memcpy(&bits, &value, sizeof(bits));
+            if (!write_u64_le(file, bits)) {
                 fclose(file);
                 return 0;
             }

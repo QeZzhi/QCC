@@ -24,7 +24,9 @@ typedef enum {
     OP_PRINT_STR, // Вывод строки
     OP_HALT,
     OP_PUSH_FLOAT,
-    OP_TO_FLOAT
+    OP_TO_FLOAT,
+    OP_PUSH_LONG,
+    OP_TO_LONG
 } OpCode;
 // ------------------------------------------------------------
 // Instruction — одна инструкция байт-кода

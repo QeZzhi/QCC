@@ -1,5 +1,6 @@
 #include "parser.h"
 #include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -117,7 +118,17 @@ static ASTNode* parse_primary(Parser* p) {
             }
             return ast_float_create(value);
         }
-        return ast_number_create(atoi(number.value));
+        char* end = NULL;
+        errno = 0;
+        long long value = strtoll(number.value, &end, 10);
+        if (errno == ERANGE || !end || *end != '\0') {
+            parser_error(p, number.line, "integer literal is out of range");
+            return NULL;
+        }
+        if (value < INT_MIN || value > INT_MAX) {
+            return ast_long_create((int64_t)value);
+        }
+        return ast_number_create((int)value);
     }
 
     // Обработка строки "Hello"
@@ -202,6 +213,20 @@ static ASTNode* parse_statement(Parser* p) {
             return NULL;
         }
         return ast_let_create(name.value, TYPE_FLOAT, value);
+    }
+
+    if (match(p, TOK_LONG)) {
+        Token name;
+        if (!expect(p, TOK_IDENT, &name)) return NULL;
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL;
+
+        ASTNode* value = parse_expression(p);
+        if (!value) return NULL;
+        if (!expect(p, TOK_SEMICOLON, NULL)) {
+            ast_free(value);
+            return NULL;
+        }
+        return ast_let_create(name.value, TYPE_LONG, value);
     }
 
     if (match(p, TOK_PRINT)) {

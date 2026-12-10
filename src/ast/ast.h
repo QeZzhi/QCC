@@ -10,12 +10,15 @@
 #ifndef AST_H // Защита от повторного включения | Include guard
 #define AST_H // Определяем макрос-страж | Define guard macro
 
+#include <stdint.h>
+
 // ------------------------------------------------------------
 // NodeType — перечисление всех возможных типов узлов AST
 // ------------------------------------------------------------
 typedef enum { // Тип узла AST | AST node type
     NODE_NUMBER,    // Числовой литерал (например, 42) | Number literal
     NODE_FLOAT,     // Литерал с плавающей точкой | Floating-point literal
+    NODE_LONG,      // 64-битный целочисленный литерал | 64-bit integer literal
     NODE_STRING,    // Строковый литерал (например, "Hello") | String literal
     NODE_VAR,       // Ссылка на переменную (например, x) | Variable reference
     NODE_BINARY_OP, // Бинарная операция (например, a + b) | Binary operation
@@ -30,7 +33,8 @@ typedef enum {
     TYPE_INT,
     TYPE_STRING,
     TYPE_SHORT,
-    TYPE_FLOAT
+    TYPE_FLOAT,
+    TYPE_LONG
 } ValueType;
 
 // ------------------------------------------------------------
@@ -53,6 +57,11 @@ typedef struct {
     ASTNode base;
     float value;
 } FloatNode;
+
+typedef struct {
+    ASTNode base;
+    int64_t value;
+} LongNode;
 
 // ------------------------------------------------------------
 // StringNode — узел строкового литерала
@@ -122,6 +131,7 @@ typedef struct { // Узел блока | Block node
 // ------------------------------------------------------------
 ASTNode* ast_number_create(int value);      // Создать узел-число | Create number node
 ASTNode* ast_float_create(float value);     // Создать узел float | Create float node
+ASTNode* ast_long_create(int64_t value);    // Создать узел long | Create long node
 ASTNode* ast_string_create(const char* value); // Создать узел-строку | Create string node
 ASTNode* ast_var_create(const char* name);  // Создать узел-переменную | Create variable node
 ASTNode* ast_binary_create(const char* op, ASTNode* left, ASTNode* right); // Создать узел бинарной операции | Create binary op node

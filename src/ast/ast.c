@@ -46,6 +46,13 @@ ASTNode* ast_float_create(float value) {
     return (ASTNode*)node;
 }
 
+ASTNode* ast_long_create(int64_t value) {
+    LongNode* node = xmalloc(sizeof(LongNode));
+    node->base.type = NODE_LONG;
+    node->value = value;
+    return (ASTNode*)node;
+}
+
 // ------------------------------------------------------------
 // ast_var_create — создать узел ссылки на переменную
 // Вход: name — имя переменной (например, "x")
@@ -137,6 +144,7 @@ void ast_free(ASTNode* node) {
             break;
         
         case NODE_FLOAT:
+        case NODE_LONG:
             break;
         
         case NODE_VAR: // Переменная | Variable

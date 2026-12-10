@@ -8,4 +8,4 @@
    7  STORE y
    8  LOAD  y
    9  PRINT
-  10  HALT
+  10  HALT 

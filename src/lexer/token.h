@@ -17,6 +17,7 @@ typedef enum {
     TOK_INT,
     TOK_SHORT,
     TOK_FLOAT,
+    TOK_LONG,
     TOK_IDENT, 
     TOK_NUMBER, 
     TOK_STRING,
