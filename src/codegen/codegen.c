@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
  * File: codegen.c
- * Created: 2026-12-10 11:30
+ * Created: 2026-12-10 11:50
  */
 
 // ============================================================
@@ -60,6 +60,14 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
         case NODE_BOOL: {
             const BoolNode* n = (const BoolNode*)node;
             bytecode_add(bc, OP_PUSH_BOOL, n->value ? "1" : "0");
+            return 0;
+        }
+
+        case NODE_RETURN: {
+            const ReturnNode* n = (const ReturnNode*)node;
+            char buf[32];
+            snprintf(buf, sizeof(buf), "%d", n->value);
+            bytecode_add(bc, OP_EXIT, buf);
             return 0;
         }
         
@@ -141,6 +149,9 @@ Bytecode* codegen_generate(BlockNode* block) { // Генерация байт-к
         }
     }
     
-    bytecode_add(bc, OP_HALT, ""); // Добавляем HALT в конце | Add HALT at the end
+    if (block->count == 0 ||
+        block->statements[block->count - 1]->type != NODE_RETURN) {
+        bytecode_add(bc, OP_EXIT, "0"); // Возврат по умолчанию из main | Default return from main
+    }
     return bc; // Возвращаем готовый байт-код | Return ready bytecode
 }

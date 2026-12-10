@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
  * File: token.h
- * Created: 2026-12-10 11:30
+ * Created: 2026-12-10 11:50
  */
 
 // ============================================================
@@ -25,6 +25,8 @@ typedef enum {
     TOK_FLOAT,
     TOK_LONG,
     TOK_DOUBLE,
+    TOK_VOID,
+    TOK_RETURN,
     TOK_BOOL,
     TOK_TRUE,
     TOK_FALSE,

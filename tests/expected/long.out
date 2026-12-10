@@ -13,4 +13,4 @@
   12  STORE maximum
   13  LOAD  maximum
   14  PRINT
-  15  HALT 
+  15  EXIT  0

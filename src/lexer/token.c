@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
  * File: token.c
- * Created: 2026-12-10 11:30
+ * Created: 2026-12-10 11:50
  */
 
 // ============================================================
@@ -27,6 +27,8 @@ const char* token_type_name(TokenType type) { // Имя типа токена | 
         case TOK_FLOAT:     return "'float'";        // Ключевое слово float | float keyword
         case TOK_LONG:      return "'long'";         // Ключевое слово long | long keyword
         case TOK_DOUBLE:    return "'double'";
+        case TOK_VOID:      return "'void'";
+        case TOK_RETURN:    return "'return'";
         case TOK_BOOL:      return "'bool'";
         case TOK_TRUE:      return "'true'";
         case TOK_FALSE:     return "'false'";

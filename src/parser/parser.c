@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
  * File: parser.c
- * Created: 2026-12-10 11:30
+ * Created: 2026-12-10 11:50
  */
 
 #include "parser.h"
@@ -168,6 +168,24 @@ static ASTNode* parse_primary(Parser* p) {
 
 // === ОБНОВЛЕНО: print теперь требует скобки () ===
 static ASTNode* parse_statement(Parser* p) {
+    if (match(p, TOK_RETURN)) {
+        int sign = match(p, TOK_MINUS) ? -1 : 1;
+        Token number;
+        if (!expect(p, TOK_NUMBER, &number)) return NULL;
+
+        char* end = NULL;
+        errno = 0;
+        long value = strtol(number.value, &end, 10);
+        if (errno == ERANGE || !end || *end != '\0' ||
+            (sign > 0 && value > INT_MAX) ||
+            (sign < 0 && value > (long)INT_MAX + 1)) {
+            parser_error(p, number.line, "main return code must be a 32-bit integer literal");
+            return NULL;
+        }
+        if (!expect(p, TOK_SEMICOLON, NULL)) return NULL;
+        return ast_return_create((int)(sign * value));
+    }
+
     if (match(p, TOK_LET)) {
         Token name;
         if (!expect(p, TOK_IDENT, &name)) return NULL;
@@ -298,13 +316,48 @@ static ASTNode* parse_statement(Parser* p) {
 BlockNode* parser_parse(Parser* p) {
     BlockNode* block = ast_block_create();
 
-    while (!check(p, TOK_END)) {
+    if (!expect(p, TOK_INT, NULL)) {
+        ast_free((ASTNode*)block);
+        return NULL;
+    }
+
+    Token function_name;
+    if (!expect(p, TOK_IDENT, &function_name)) {
+        ast_free((ASTNode*)block);
+        return NULL;
+    }
+    if (strcmp(function_name.value, "main") != 0) {
+        parser_error(p, function_name.line, "only the main function is supported");
+        ast_free((ASTNode*)block);
+        return NULL;
+    }
+
+    if (!expect(p, TOK_LPAREN, NULL)) {
+        ast_free((ASTNode*)block);
+        return NULL;
+    }
+    if (match(p, TOK_VOID) && !check(p, TOK_RPAREN)) {
+        parser_error_expected(p, TOK_RPAREN);
+        ast_free((ASTNode*)block);
+        return NULL;
+    }
+    if (!expect(p, TOK_RPAREN, NULL) || !expect(p, TOK_LBRACE, NULL)) {
+        ast_free((ASTNode*)block);
+        return NULL;
+    }
+
+    while (!check(p, TOK_RBRACE) && !check(p, TOK_END)) {
         ASTNode* stmt = parse_statement(p);
         if (!stmt) {
             ast_free((ASTNode*)block);
             return NULL;
         }
         ast_block_add(block, stmt);
+    }
+
+    if (!expect(p, TOK_RBRACE, NULL) || !expect(p, TOK_END, NULL)) {
+        ast_free((ASTNode*)block);
+        return NULL;
     }
 
     return block;

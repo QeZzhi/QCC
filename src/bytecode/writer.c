@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
  * File: writer.c
- * Created: 2026-12-10 11:30
+ * Created: 2026-12-10 11:50
  */
 
 #include "writer.h"
@@ -53,6 +53,12 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) {
         if (ins->op == OP_PUSH) {
             int32_t val = (int32_t)strtol(ins->arg ? ins->arg : "0", NULL, 10);
             if (!write_u32_le(file, (uint32_t)val)) {
+                fclose(file);
+                return 0;
+            }
+        } else if (ins->op == OP_EXIT) {
+            int32_t value = (int32_t)strtol(ins->arg ? ins->arg : "0", NULL, 10);
+            if (!write_u32_le(file, (uint32_t)value)) {
                 fclose(file);
                 return 0;
             }

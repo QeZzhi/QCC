@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
  * File: ast.c
- * Created: 2026-12-10 11:30
+ * Created: 2026-12-10 11:50
  */
 
 // ============================================================
@@ -70,6 +70,13 @@ ASTNode* ast_bool_create(int value) {
     BoolNode* node = xmalloc(sizeof(BoolNode));
     node->base.type = NODE_BOOL;
     node->value = value != 0;
+    return (ASTNode*)node;
+}
+
+ASTNode* ast_return_create(int value) {
+    ReturnNode* node = xmalloc(sizeof(ReturnNode));
+    node->base.type = NODE_RETURN;
+    node->value = value;
     return (ASTNode*)node;
 }
 
@@ -167,6 +174,7 @@ void ast_free(ASTNode* node) {
         case NODE_DOUBLE:
         case NODE_LONG:
         case NODE_BOOL:
+        case NODE_RETURN:
             break;
         
         case NODE_VAR: // Переменная | Variable

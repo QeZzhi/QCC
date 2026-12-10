@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
  * File: lexer.c
- * Created: 2026-12-10 11:30
+ * Created: 2026-12-10 11:50
  */
 
 // ============================================================
@@ -112,6 +112,8 @@ static TokenType keyword_type(const char* text) {
     if (strcmp(text, "float") == 0) return TOK_FLOAT;
     if (strcmp(text, "long") == 0)  return TOK_LONG;
     if (strcmp(text, "double") == 0) return TOK_DOUBLE;
+    if (strcmp(text, "void") == 0)  return TOK_VOID;
+    if (strcmp(text, "return") == 0) return TOK_RETURN;
     if (strcmp(text, "bool") == 0)  return TOK_BOOL;
     if (strcmp(text, "true") == 0)  return TOK_TRUE;
     if (strcmp(text, "false") == 0) return TOK_FALSE;

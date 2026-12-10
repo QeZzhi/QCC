@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
  * File: ast.h
- * Created: 2026-12-10 11:30
+ * Created: 2026-12-10 11:50
  */
 
 // ============================================================
@@ -27,6 +27,7 @@ typedef enum { // Тип узла AST | AST node type
     NODE_LONG,      // 64-битный целочисленный литерал | 64-bit integer literal
     NODE_BOOL,      // Логический литерал | Boolean literal
     NODE_DOUBLE,    // Литерал double | Double literal
+    NODE_RETURN,    // Возврат из main | Return from main
     NODE_STRING,    // Строковый литерал (например, "Hello") | String literal
     NODE_VAR,       // Ссылка на переменную (например, x) | Variable reference
     NODE_BINARY_OP, // Бинарная операция (например, a + b) | Binary operation
@@ -82,6 +83,11 @@ typedef struct {
     ASTNode base;
     int value;
 } BoolNode;
+
+typedef struct {
+    ASTNode base;
+    int value;
+} ReturnNode;
 
 // ------------------------------------------------------------
 // StringNode — узел строкового литерала
@@ -154,6 +160,7 @@ ASTNode* ast_float_create(float value);     // Создать узел float | C
 ASTNode* ast_double_create(double value);
 ASTNode* ast_long_create(int64_t value);    // Создать узел long | Create long node
 ASTNode* ast_bool_create(int value);        // Создать узел bool | Create bool node
+ASTNode* ast_return_create(int value);
 ASTNode* ast_string_create(const char* value); // Создать узел-строку | Create string node
 ASTNode* ast_var_create(const char* name);  // Создать узел-переменную | Create variable node
 ASTNode* ast_binary_create(const char* op, ASTNode* left, ASTNode* right); // Создать узел бинарной операции | Create binary op node

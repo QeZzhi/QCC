@@ -1,3 +1,4 @@
+int main(void) {
 bool yes = true;
 bool no = false;
 bool from_one = 1;
@@ -6,3 +7,5 @@ print(yes);
 print(no);
 print(from_one);
 print(from_zero);
+return 0;
+}

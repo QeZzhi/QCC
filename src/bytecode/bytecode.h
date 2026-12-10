@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
  * File: bytecode.h
- * Created: 2026-12-10 11:30
+ * Created: 2026-12-10 11:50
  */
 
 // ============================================================
@@ -36,7 +36,8 @@ typedef enum {
     OP_PUSH_BOOL,
     OP_TO_BOOL,
     OP_PUSH_DOUBLE,
-    OP_TO_DOUBLE
+    OP_TO_DOUBLE,
+    OP_EXIT
 } OpCode;
 // ------------------------------------------------------------
 // Instruction — одна инструкция байт-кода

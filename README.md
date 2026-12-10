@@ -32,6 +32,7 @@
 ## 📝 Пример кода на Qora
 
 ```qora
+int main() {
 let x = 10;
 let y = x * 2 + 3;
 bool enabled = true;
@@ -39,3 +40,4 @@ bool finished = 0;
 print(y);
 print(enabled);
 print("Say Hello Qora!\n");
+}
