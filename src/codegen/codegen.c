@@ -103,6 +103,41 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
             bytecode_add(bc, OP_STORE, n->name);
             return 0;
         }
+
+        case NODE_BLOCK: {
+            const BlockNode* n = (const BlockNode*)node;
+            for (int i = 0; i < n->count; i++) {
+                if (gen_node(bc, n->statements[i]) != 0) return -1;
+            }
+            return 0;
+        }
+
+        case NODE_IF: {
+            const IfNode* n = (const IfNode*)node;
+            if (gen_node(bc, n->condition) != 0) return -1;
+
+            int false_jump = bc->count;
+            bytecode_add(bc, OP_JUMP_IF_FALSE, "0");
+            if (gen_node(bc, n->then_branch) != 0) return -1;
+
+            if (n->else_branch) {
+                int end_jump = bc->count;
+                bytecode_add(bc, OP_JUMP, "0");
+                if (!bytecode_patch_jump(bc, false_jump, bc->count)) {
+                    fprintf(stderr, "error: could not patch if branch\n");
+                    return -1;
+                }
+                if (gen_node(bc, n->else_branch) != 0) return -1;
+                if (!bytecode_patch_jump(bc, end_jump, bc->count)) {
+                    fprintf(stderr, "error: could not patch else branch\n");
+                    return -1;
+                }
+            } else if (!bytecode_patch_jump(bc, false_jump, bc->count)) {
+                fprintf(stderr, "error: could not patch if branch\n");
+                return -1;
+            }
+            return 0;
+        }
         
         // ----- Узел-вывод (print) -----
         case NODE_PRINT: { // Print | Print
@@ -131,6 +166,9 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
             else if (strcmp(n->op, "-") == 0)  op = OP_SUB; // Вычитание | Subtraction
             else if (strcmp(n->op, "*") == 0)  op = OP_MUL; // Умножение | Multiplication
             else if (strcmp(n->op, "/") == 0)  op = OP_DIV; // Деление | Division
+            else if (strcmp(n->op, "==") == 0) op = OP_EQ;
+            else if (strcmp(n->op, ">") == 0)  op = OP_GT;
+            else if (strcmp(n->op, "<") == 0)  op = OP_LT;
             else { // Неизвестный оператор | Unknown operator
                 fprintf(stderr, "error: unknown binary operator '%s'\n", n->op); // Вывод ошибки | Print error
                 return -1; // Ошибка | Error

@@ -36,10 +36,17 @@ const char* token_type_name(TokenType type) { // Имя типа токена | 
         case TOK_NUMBER:    return "number";         // Число | Number
         case TOK_STRING:    return "string";         // Строка | String
         case TOK_ASSIGN:    return "'='";            // Присваивание | Assignment
+        case TOK_EQUAL_EQUAL: return "'=='";
+        case TOK_GREATER:   return "'>'";
+        case TOK_LESS:      return "'<'";
         case TOK_PLUS:      return "'+'";            // Плюс | Plus
         case TOK_MINUS:     return "'-'";            // Минус | Minus
         case TOK_STAR:      return "'*'";            // Умножение | Multiply
         case TOK_SLASH:     return "'/'";            // Деление | Divide
+        case TOK_PLUS_ASSIGN: return "'+='";
+        case TOK_MINUS_ASSIGN: return "'-='";
+        case TOK_STAR_ASSIGN: return "'*='";
+        case TOK_SLASH_ASSIGN: return "'/='";
         case TOK_LPAREN:    return "'('";            // Левая скобка | Left paren
         case TOK_RPAREN:    return "')'";            // Правая скобка | Right paren
         case TOK_PRINT:     return "'print'";        // Ключевое слово print | print keyword

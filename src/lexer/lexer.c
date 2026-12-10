@@ -165,11 +165,48 @@ Token* lexer_tokenize(Lexer* l, int* out_count) {
         advance(l);
         
         switch (c) {
-            case '=': tokens[count++] = make_token(TOK_ASSIGN, "=", line); break;
-            case '+': tokens[count++] = make_token(TOK_PLUS, "+", line); break;
-            case '-': tokens[count++] = make_token(TOK_MINUS, "-", line); break;
-            case '*': tokens[count++] = make_token(TOK_STAR, "*", line); break;
-            case '/': tokens[count++] = make_token(TOK_SLASH, "/", line); break;
+            case '=':
+                if (!is_at_end(l) && peek(l) == '=') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_EQUAL_EQUAL, "==", line);
+                } else {
+                    tokens[count++] = make_token(TOK_ASSIGN, "=", line);
+                }
+                break;
+            case '>': tokens[count++] = make_token(TOK_GREATER, ">", line); break;
+            case '<': tokens[count++] = make_token(TOK_LESS, "<", line); break;
+            case '+':
+                if (!is_at_end(l) && peek(l) == '=') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_PLUS_ASSIGN, "+=", line);
+                } else {
+                    tokens[count++] = make_token(TOK_PLUS, "+", line);
+                }
+                break;
+            case '-':
+                if (!is_at_end(l) && peek(l) == '=') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_MINUS_ASSIGN, "-=", line);
+                } else {
+                    tokens[count++] = make_token(TOK_MINUS, "-", line);
+                }
+                break;
+            case '*':
+                if (!is_at_end(l) && peek(l) == '=') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_STAR_ASSIGN, "*=", line);
+                } else {
+                    tokens[count++] = make_token(TOK_STAR, "*", line);
+                }
+                break;
+            case '/':
+                if (!is_at_end(l) && peek(l) == '=') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_SLASH_ASSIGN, "/=", line);
+                } else {
+                    tokens[count++] = make_token(TOK_SLASH, "/", line);
+                }
+                break;
             case '(': tokens[count++] = make_token(TOK_LPAREN, "(", line); break;
             case ')': tokens[count++] = make_token(TOK_RPAREN, ")", line); break;
             case '{': tokens[count++] = make_token(TOK_LBRACE, "{", line); break;

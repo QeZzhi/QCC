@@ -38,7 +38,12 @@ typedef enum {
     OP_PUSH_DOUBLE,
     OP_TO_DOUBLE,
     OP_EXIT,
-    OP_NEWLINE
+    OP_NEWLINE,
+    OP_EQ,
+    OP_GT,
+    OP_LT,
+    OP_JUMP,
+    OP_JUMP_IF_FALSE
 } OpCode;
 // ------------------------------------------------------------
 // Instruction — одна инструкция байт-кода
@@ -68,6 +73,7 @@ Bytecode* bytecode_create(void);
 
 // Добавить инструкцию в байт-код | Add instruction to bytecode
 void bytecode_add(Bytecode* bc, OpCode op, const char* arg);
+int bytecode_patch_jump(Bytecode* bc, int instruction_index, int target_index);
 
 // Освободить память байт-кода | Free bytecode memory
 void bytecode_free(Bytecode* bc);

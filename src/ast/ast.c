@@ -149,6 +149,15 @@ ASTNode* ast_println_create(ASTNode* value) {
     return ast_print_create_with_newline(value, 1);
 }
 
+ASTNode* ast_if_create(ASTNode* condition, ASTNode* then_branch, ASTNode* else_branch) {
+    IfNode* node = xmalloc(sizeof(IfNode));
+    node->base.type = NODE_IF;
+    node->condition = condition;
+    node->then_branch = then_branch;
+    node->else_branch = else_branch;
+    return (ASTNode*)node;
+}
+
 // ------------------------------------------------------------
 // ast_block_create — создать пустой блок операторов
 // Выход: указатель на созданный BlockNode
@@ -223,6 +232,14 @@ void ast_free(ASTNode* node) {
         case NODE_PRINT: { // Вывод | Print
             PrintNode* n = (PrintNode*)node;
             ast_free(n->value);   // Рекурсивно освобождаем выводимое выражение | Recursively free printed expression
+            break;
+        }
+
+        case NODE_IF: {
+            IfNode* n = (IfNode*)node;
+            ast_free(n->condition);
+            ast_free(n->then_branch);
+            ast_free(n->else_branch);
             break;
         }
         

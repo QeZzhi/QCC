@@ -29,6 +29,44 @@ static int write_u64_le(FILE* file, uint64_t value) {
     return fwrite(bytes, sizeof(bytes), 1, file) == 1;
 }
 
+static uint64_t instruction_size(const Instruction* ins) {
+    switch (ins->op) {
+        case OP_PUSH:
+        case OP_PUSH_FLOAT:
+        case OP_EXIT:
+        case OP_JUMP:
+        case OP_JUMP_IF_FALSE:
+            return 5;
+        case OP_PUSH_DOUBLE:
+        case OP_PUSH_LONG:
+            return 9;
+        case OP_PUSH_BOOL:
+            return 2;
+        case OP_LOAD:
+        case OP_STORE:
+        case OP_PRINT_STR:
+            return 5 + (ins->arg ? strlen(ins->arg) : 0);
+        default:
+            return 1;
+    }
+}
+
+static int jump_target_offset(const Bytecode* bc, const Instruction* ins,
+                              uint32_t* offset) {
+    if (!ins->arg) return 0;
+    char* end = NULL;
+    long target = strtol(ins->arg, &end, 10);
+    if (!end || *end != '\0' || target < 0 || target > bc->count) return 0;
+
+    uint64_t result = 0;
+    for (long i = 0; i < target; i++) {
+        result += instruction_size(&bc->instructions[i]);
+        if (result > UINT32_MAX) return 0;
+    }
+    *offset = (uint32_t)result;
+    return 1;
+}
+
 int bytecode_write_file(const Bytecode* bc, const char* filename) {
     FILE* file = fopen(filename, "wb");
     if (!file) return 0;
@@ -59,6 +97,13 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) {
         } else if (ins->op == OP_EXIT) {
             int32_t value = (int32_t)strtol(ins->arg ? ins->arg : "0", NULL, 10);
             if (!write_u32_le(file, (uint32_t)value)) {
+                fclose(file);
+                return 0;
+            }
+        } else if (ins->op == OP_JUMP || ins->op == OP_JUMP_IF_FALSE) {
+            uint32_t target_offset;
+            if (!jump_target_offset(bc, ins, &target_offset) ||
+                !write_u32_le(file, target_offset)) {
                 fclose(file);
                 return 0;
             }
