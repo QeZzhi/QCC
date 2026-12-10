@@ -1,9 +1,11 @@
-   0  PRINT_STR Hello
-   1  PRINT_STR  world
-   2  NEWLINE
-   3  PUSH  1
-   4  PRINT
-   5  PUSH  2
+   0  PUSH_STRING Hello
+   1  PRINT
+   2  PUSH_STRING  world
+   3  PRINT
+   4  NEWLINE
+   5  PUSH  1
    6  PRINT
-   7  NEWLINE
-   8  EXIT  0
+   7  PUSH  2
+   8  PRINT
+   9  NEWLINE
+  10  EXIT  0

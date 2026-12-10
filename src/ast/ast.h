@@ -29,6 +29,7 @@ typedef enum { // Тип узла AST | AST node type
     NODE_DOUBLE,    // Литерал double | Double literal
     NODE_RETURN,    // Возврат из main | Return from main
     NODE_STRING,    // Строковый литерал (например, "Hello") | String literal
+    NODE_CHAR, // ASCII-символ в одинарных кавычках.
     NODE_VAR,       // Ссылка на переменную (например, x) | Variable reference
     NODE_BINARY_OP, // Бинарная операция (например, a + b) | Binary operation
     NODE_ASSIGN,    // Присваивание (например, x = 5) | Assignment
@@ -42,6 +43,7 @@ typedef enum { // Тип значения, который хранится в о
     TYPE_UNKNOWN, // Тип не задан явно, например для let.
     TYPE_INT, // Целое число стандартного размера.
     TYPE_STRING, // Строковое значение.
+    TYPE_CHAR, // Один ASCII-символ.
     TYPE_SHORT, // Короткое целое число.
     TYPE_FLOAT, // Число с плавающей точкой одинарной точности.
     TYPE_LONG, // 64-битное целое число.
@@ -97,6 +99,11 @@ typedef struct { // Узел-строка | String node
     ASTNode base; // Базовый узел | Base node
     char* value;  // Указатель на текст строки | String pointer
 } StringNode; // Полный узел строкового литерала.
+
+typedef struct { // Данные символьного литерала ASCII.
+    ASTNode base; // Позволяет использовать CharNode как общий ASTNode.
+    unsigned char value; // Код ASCII-символа.
+} CharNode; // Полный узел символьного литерала.
 
 // ------------------------------------------------------------
 // VarNode — узел ссылки на переменную
@@ -171,6 +178,7 @@ ASTNode* ast_long_create(int64_t value); // Создаёт узел 64-битн�
 ASTNode* ast_bool_create(int value); // Создаёт узел логического литерала.
 ASTNode* ast_return_create(int value); // Создаёт узел с кодом возврата из main.
 ASTNode* ast_string_create(const char* value); // Создаёт узел строкового литерала.
+ASTNode* ast_char_create(unsigned char value); // Создаёт узел ASCII-символа.
 ASTNode* ast_var_create(const char* name); // Создаёт ссылку на переменную с копией её имени.
 ASTNode* ast_binary_create(const char* op, ASTNode* left, ASTNode* right); // Создаёт узел операции с левым и правым операндами.
 ASTNode* ast_assign_create(const char* name, ASTNode* value); // Создаёт узел присваивания переменной.

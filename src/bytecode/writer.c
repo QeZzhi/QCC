@@ -45,7 +45,10 @@ static uint64_t instruction_size(const Instruction* ins) { // Вычисляет
         case OP_LOAD: // Код загрузки переменной
         case OP_STORE: // Код сохранения переменной
         case OP_PRINT_STR: // Код вывода строки
+        case OP_PUSH_STRING: // Код помещения строки на стек
             return 5 + (ins->arg ? strlen(ins->arg) : 0); // Опкод, длина строки и текст
+        case OP_PUSH_CHAR: // Код помещения ASCII-символа на стек
+            return 2; // Опкод и один байт символа
         default: // Инструкции без аргумента занимают один байт
             return 1; // Инструкция состоит только из опкода
     } // Завершаем выбор размера по опкоду
@@ -138,8 +141,22 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) { // Сери�
                 return 0; // Сообщаем об ошибке записи
             } // Завершаем обработку ошибки записи bool
         } // Завершаем ветку сериализации bool
+        else if (ins->op == OP_PUSH_CHAR) { // Обрабатывает ASCII-символ
+            char* end = NULL; // Подготавливает проверку полного преобразования кода
+            unsigned long parsed = strtoul(ins->arg ? ins->arg : "", &end, 10); // Разбирает ASCII-код из аргумента
+            if (!ins->arg || !end || *end != '\0' || parsed > 0x7f) { // Проверяет допустимость ASCII-кода
+                fclose(file); // Закрывает файл при неверном коде символа
+                return 0; // Сообщает об ошибке сериализации
+            } // Завершает проверку допустимости ASCII-кода
+            uint8_t value = (uint8_t)parsed; // Преобразует код в один байт
+            if (fwrite(&value, sizeof(value), 1, file) != 1) { // Проверяет ошибку записи символа
+                fclose(file); // Закрывает файл при ошибке записи
+                return 0; // Сообщает об ошибке записи символа
+            } // Завершает обработку ошибки записи символа
+        } // Завершает обработку ASCII-символа
         // === ОБНОВЛЕНО: Добавлен OP_PRINT_STR ===
-        else if (ins->op == OP_LOAD || ins->op == OP_STORE || ins->op == OP_PRINT_STR) { // Обрабатываем строковые аргументы
+        else if (ins->op == OP_LOAD || ins->op == OP_STORE || // Обрабатывает строковые имена переменных
+                 ins->op == OP_PRINT_STR || ins->op == OP_PUSH_STRING) { // Обрабатывает аргументы строковых инструкций
             uint32_t len = ins->arg ? (uint32_t)strlen(ins->arg) : 0; // Вычисляем длину строкового аргумента
             if (!write_u32_le(file, len)) { // Проверяем ошибку записи длины строки
                 fclose(file); // Закрываем файл при ошибке записи длины

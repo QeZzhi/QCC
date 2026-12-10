@@ -154,6 +154,17 @@ static ASTNode* parse_primary(Parser* p) { // Разбирает атомарн�
     if (match(p, TOK_TRUE)) return ast_bool_create(1); // Распознаёт значение «истина»
     if (match(p, TOK_FALSE)) return ast_bool_create(0); // Распознаёт значение «ложь»
 
+    if (match(p, TOK_CHAR_LITERAL)) { // Распознаёт символьный литерал
+        Token character = previous(p); // Сохраняет десятичный ASCII-код токена
+        char* end = NULL; // Подготавливает проверку полного преобразования кода
+        long value = strtol(character.value, &end, 10); // Преобразует текст токена в ASCII-код
+        if (!end || *end != '\0' || value < 0 || value > 0x7f) { // Проверяет допустимость ASCII-кода
+            parser_error(p, character.line, "invalid ASCII character literal"); // Сообщает о неверном символьном литерале
+            return NULL; // Прерывает разбор литерала
+        } // Завершает проверку ASCII-кода
+        return ast_char_create((unsigned char)value); // Создаёт узел символьного литерала
+    } // Завершает обработку символьного литерала
+
     // Обработка строки "Hello"
     if (match(p, TOK_STRING)) { // Распознаёт строковый литерал
         return ast_string_create(previous(p).value); // Создаёт узел строки
@@ -352,6 +363,34 @@ static ASTNode* parse_statement(Parser* p) { // Разбирает один оп
         } // Завершает текущую конструкцию или блок
         return ast_let_create(name.value, TYPE_DOUBLE, value); // Создаёт объявление типа double
     } // Завершает текущую конструкцию или блок
+
+    if (match(p, TOK_STRING_TYPE)) { // Распознаёт объявление строковой переменной
+        Token name; // Резервирует имя переменной
+        if (!expect(p, TOK_IDENT, &name)) return NULL; // Требует имя переменной
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL; // Требует символ присваивания
+
+        ASTNode* value = parse_expression(p); // Разбирает начальное строковое значение
+        if (!value) return NULL; // Прерывает разбор при ошибке выражения
+        if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
+            ast_free(value); // Освобождает начальное значение
+            return NULL; // Передаёт признак ошибки
+        } // Завершает проверку конца объявления
+        return ast_let_create(name.value, TYPE_STRING, value); // Создаёт объявление типа string
+    } // Завершает разбор объявления string
+
+    if (match(p, TOK_CHAR_TYPE)) { // Распознаёт объявление символьной переменной
+        Token name; // Резервирует имя переменной
+        if (!expect(p, TOK_IDENT, &name)) return NULL; // Требует имя переменной
+        if (!expect(p, TOK_ASSIGN, NULL)) return NULL; // Требует символ присваивания
+
+        ASTNode* value = parse_expression(p); // Разбирает начальный символьный код
+        if (!value) return NULL; // Прерывает разбор при ошибке выражения
+        if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
+            ast_free(value); // Освобождает начальное значение
+            return NULL; // Передаёт признак ошибки
+        } // Завершает проверку конца объявления
+        return ast_let_create(name.value, TYPE_CHAR, value); // Создаёт объявление типа char
+    } // Завершает разбор объявления char
 
     if (check(p, TOK_PRINT) || check(p, TOK_PRINTLN)) { // Распознаёт оператор вывода
         int newline = match(p, TOK_PRINTLN); // Определяет режим с переводом строки

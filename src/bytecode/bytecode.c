@@ -105,6 +105,8 @@ static const char* opcode_name(OpCode op) { // Функция получения
         case OP_LT: return "LT"; // Сравнить меньше
         case OP_JUMP: return "JUMP"; // Выполнить переход
         case OP_JUMP_IF_FALSE: return "JUMP_IF_FALSE"; // Перейти при ложном значении
+        case OP_PUSH_STRING: return "PUSH_STRING"; // Поместить строку на стек
+        case OP_PUSH_CHAR: return "PUSH_CHAR"; // Поместить ASCII-символ на стек
     } // Скобка закрывающая проверку switch | Bracket that closes the switch check |
     return "???"; // Неизвестная операция | Unknown operation
 } // Скобка закрывающая тело массива opcode_name | Bracket covering the body of the opcode_name array

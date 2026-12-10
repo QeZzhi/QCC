@@ -73,10 +73,17 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
         
         case NODE_STRING: { // Обрабатываем узел строкового литерала
             const StringNode* n = (const StringNode*)node; // Получаем данные строкового узла
-            // Мы просто кладем строку в байткод как аргумент
-            bytecode_add(bc, OP_PRINT_STR, n->value); // Добавляем инструкцию вывода строки
+            bytecode_add(bc, OP_PUSH_STRING, n->value); // Помещает строковое значение на стек
+            return 0; // Сообщает об успешной генерации
+        } // Завершает ветку обработки строки
+
+        case NODE_CHAR: { // Обрабатывает ASCII-символ
+            const CharNode* n = (const CharNode*)node; // Получает данные символьного узла
+            char value[4]; // Резервирует буфер для десятичного ASCII-кода
+            snprintf(value, sizeof(value), "%u", (unsigned int)n->value); // Преобразует код символа в текст
+            bytecode_add(bc, OP_PUSH_CHAR, value); // Помещает символ на стек
             return 0; // Сообщаем об успешной генерации
-        } // Завершаем ветку обработки строки
+        } // Завершает ветку обработки символа
         
         // ----- Узел-переменная -----
         case NODE_VAR: { // Переменная | Variable
@@ -144,11 +151,7 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
             const PrintNode* n = (const PrintNode*)node; // Приводим к PrintNode | Cast to PrintNode
             if (gen_node(bc, n->value) != 0) return -1; // Генерируем выражение | Generate expression
             
-            // Если это была строка, она уже добавила PRINT_STR.
-            // Поэтому добавляем OP_PRINT только для чисел/выражений.
-            if (n->value->type != NODE_STRING) {
-                bytecode_add(bc, OP_PRINT, ""); // Добавляем инструкцию PRINT | Add PRINT instruction
-            } // Завершаем условие вывода нестрокового значения
+            bytecode_add(bc, OP_PRINT, ""); // Выводит верхнее значение стека любого поддерживаемого типа
             if (n->newline) {
                 bytecode_add(bc, OP_NEWLINE, ""); // Добавляем инструкцию перевода строки
             } // Завершаем условие перевода строки

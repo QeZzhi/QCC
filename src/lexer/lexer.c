@@ -66,6 +66,11 @@ static void lexer_error_unexpected(Lexer* l, char c) { // Сообщает о н
     l->had_error = 1; // Запоминает наличие лексической ошибки
 } // Конец функции отчёта об ошибке
 
+static void lexer_error_invalid_char(Lexer* l, int line) { // Сообщает об ошибке символьного литерала
+    fprintf(stderr, "error:%d: character literal must contain one ASCII character\n", line); // Объясняет ожидаемый формат
+    l->had_error = 1; // Запоминает наличие лексической ошибки
+} // Конец функции отчёта об ошибке символьного литерала
+
 static char* substr_dup(const Lexer* l, size_t start, size_t len) { // Копирует фрагмент исходника
     char* text = xmalloc(len + 1); // Выделяет место для текста и завершающего нуля
     memcpy(text, l->src + start, len); // Копирует символы фрагмента
@@ -105,6 +110,52 @@ static Token read_number(Lexer* l) { // Читает целое или веще�
     return make_token_owned(TOK_NUMBER, substr_dup(l, start, l->pos - start), line); // Возвращает числовой токен
 } // Конец функции чтения числа
 
+static int read_char_value(Lexer* l, int line, unsigned char* value) { // Читает один ASCII-символ после открывающей кавычки
+    if (is_at_end(l) || peek(l) == '\n' || peek(l) == '\r' || peek(l) == '\'') { // Отклоняет пустой или незавершённый литерал
+        if (peek(l) == '\'') advance(l); // Потребляет закрывающую кавычку пустого литерала
+        lexer_error_invalid_char(l, line); // Сообщает о неверном количестве символов
+        return 0; // Не создаёт токен для неверного литерала
+    } // Завершает проверку пустого или незавершённого литерала
+
+    unsigned char decoded; // Хранит декодированный ASCII-код
+    int valid = 1; // Отмечает допустимость содержимого литерала
+    char current = advance(l); // Потребляет символ или начало escape-последовательности
+    if (current == '\\') { // Обрабатывает escape-последовательность
+        if (is_at_end(l) || peek(l) == '\n' || peek(l) == '\r') { // Проверяет обрыв после обратного слэша
+            lexer_error_invalid_char(l, line); // Сообщает о незавершённом литерале
+            return 0; // Прерывает чтение литерала
+        } // Завершает проверку обрыва escape-последовательности
+        current = advance(l); // Потребляет код escape-последовательности
+        switch (current) { // Преобразует поддерживаемую escape-последовательность
+            case '0': decoded = '\0'; break; // Кодирует нулевой символ
+            case 'n': decoded = '\n'; break; // Кодирует перевод строки
+            case 'r': decoded = '\r'; break; // Кодирует возврат каретки
+            case 't': decoded = '\t'; break; // Кодирует табуляцию
+            case '\\': decoded = '\\'; break; // Кодирует обратный слэш
+            case '\'': decoded = '\''; break; // Кодирует одинарную кавычку
+            default: decoded = 0; valid = 0; break; // Помечает неизвестное escape-последовательность ошибочной
+        } // Завершает выбор escape-последовательности
+    } else { // Обрабатывает обычный символ
+        decoded = (unsigned char)current; // Получает ASCII-код исходного символа
+        if (decoded > 0x7f) valid = 0; // Запрещает не-ASCII символы в char
+    } // Завершает выбор обычного символа или escape-последовательности
+
+    if (peek(l) != '\'') { // Проверяет, что после одного символа сразу идёт закрывающая кавычка
+        while (!is_at_end(l) && peek(l) != '\'' && peek(l) != '\n') advance(l); // Пропускает остаток ошибочного литерала
+        if (peek(l) == '\'') advance(l); // Потребляет закрывающую кавычку ошибочного литерала
+        lexer_error_invalid_char(l, line); // Сообщает о неверном количестве символов
+        return 0; // Не создаёт токен для неверного литерала
+    } // Завершает проверку закрывающей кавычки
+    advance(l); // Потребляет закрывающую кавычку
+
+    if (!valid) { // Проверяет допустимость ASCII-кода и escape-последовательности
+        lexer_error_invalid_char(l, line); // Сообщает о неверном символьном литерале
+        return 0; // Не создаёт токен для неверного литерала
+    } // Завершает проверку допустимости символа
+    *value = decoded; // Возвращает код разобранного символа
+    return 1; // Подтверждает успешный разбор
+} // Завершает чтение символьного литерала
+
 static TokenType keyword_type(const char* text) { // Определяет тип ключевого слова
     if (strcmp(text, "let") == 0)   return TOK_LET; // распознаёт объявление переменной
     if (strcmp(text, "int") == 0)   return TOK_INT; // распознаёт целый тип
@@ -112,6 +163,8 @@ static TokenType keyword_type(const char* text) { // Определяет тип
     if (strcmp(text, "float") == 0) return TOK_FLOAT; // распознаёт вещественный тип
     if (strcmp(text, "long") == 0)  return TOK_LONG; // распознаёт длинный целый тип
     if (strcmp(text, "double") == 0) return TOK_DOUBLE; // распознаёт двойной вещественный тип
+    if (strcmp(text, "string") == 0) return TOK_STRING_TYPE; // распознаёт строковый тип
+    if (strcmp(text, "char") == 0) return TOK_CHAR_TYPE; // распознаёт символьный тип
     if (strcmp(text, "void") == 0)  return TOK_VOID; // распознаёт тип без результата
     if (strcmp(text, "return") == 0) return TOK_RETURN; // распознаёт оператор возврата
     if (strcmp(text, "bool") == 0)  return TOK_BOOL; // распознаёт логический тип
@@ -213,6 +266,16 @@ Token* lexer_tokenize(Lexer* l, int* out_count) { // Разбирает исхо
             case '}': tokens[count++] = make_token(TOK_RBRACE, "}", line); break; // Создаёт правую фигурную скобку
             case ';': tokens[count++] = make_token(TOK_SEMICOLON, ";", line); break; // Создаёт точку с запятой
             case ',': tokens[count++] = make_token(TOK_COMMA, ",", line); break; // Создаёт запятую
+
+            case '\'': { // Начинает чтение символьного литерала
+                unsigned char value; // Резервирует переменную для кода символа
+                if (read_char_value(l, line, &value)) { // Проверяет и декодирует ASCII-символ
+                    char text[4]; // Резервирует место для десятичного кода ASCII
+                    snprintf(text, sizeof(text), "%u", (unsigned int)value); // Сохраняет код как текст токена
+                    tokens[count++] = make_token(TOK_CHAR_LITERAL, text, line); // Создаёт токен символьного литерала
+                } // Завершает обработку допустимого символьного литерала
+                break; // Завершает ветку символьного литерала
+            } // Завершает ветку обработки одинарных кавычек
             
             // === ОБНОВЛЕННАЯ ОБРАБОТКА СТРОК ===
             case '"': { // Начинает чтение строкового литерала

@@ -33,6 +33,13 @@ ASTNode* ast_string_create(const char* value) { // Создаёт узел ст�
     return (ASTNode*)node;                          // Возвращаем как базовый указатель ASTNode* | Return as base ASTNode* pointer
 } // Завершает создание строкового узла.
 
+ASTNode* ast_char_create(unsigned char value) { // Создаёт узел ASCII-символа.
+    CharNode* node = xmalloc(sizeof(CharNode)); // Выделяет память для символьного узла.
+    node->base.type = NODE_CHAR; // Помечает базовую часть как символьный литерал.
+    node->value = value; // Сохраняет ASCII-код символа.
+    return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
+} // Завершает создание символьного узла.
+
 // ------------------------------------------------------------
 // ast_number_create — создать узел числа
 // Вход: value — целое число (например, 42)
@@ -200,6 +207,7 @@ void ast_free(ASTNode* node) { // Освобождает узел AST и все 
         case NODE_DOUBLE: // Значение double также хранится внутри структуры.
         case NODE_LONG: // Значение long также не выделяется отдельно.
         case NODE_BOOL: // Значение bool не требует отдельной очистки.
+        case NODE_CHAR: // ASCII-код символа хранится внутри структуры узла.
         case NODE_RETURN: // Код возврата хранится прямо в структуре.
             break; // Для этих узлов достаточно освободить саму структуру ниже.
         

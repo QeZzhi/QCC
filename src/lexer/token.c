@@ -27,6 +27,8 @@ const char* token_type_name(TokenType type) { // Имя типа токена | 
         case TOK_FLOAT:     return "'float'";        // Ключевое слово float | float keyword
         case TOK_LONG:      return "'long'";         // Ключевое слово long | long keyword
         case TOK_DOUBLE:    return "'double'";        // Ключевое слово double
+        case TOK_STRING_TYPE: return "'string'"; // Ключевое слово string
+        case TOK_CHAR_TYPE: return "'char'"; // Ключевое слово char
         case TOK_VOID:      return "'void'";          // Ключевое слово void
         case TOK_RETURN:    return "'return'";        // Ключевое слово return
         case TOK_BOOL:      return "'bool'";          // Ключевое слово bool
@@ -35,6 +37,7 @@ const char* token_type_name(TokenType type) { // Имя типа токена | 
         case TOK_IDENT:     return "identifier";     // Идентификатор | Identifier
         case TOK_NUMBER:    return "number";         // Число | Number
         case TOK_STRING:    return "string";         // Строка | String
+        case TOK_CHAR_LITERAL: return "character literal"; // Символьный литерал
         case TOK_ASSIGN:    return "'='";            // Присваивание | Assignment
         case TOK_EQUAL_EQUAL: return "'=='";           // Оператор равенства
         case TOK_GREATER:   return "'>'";              // Оператор больше
