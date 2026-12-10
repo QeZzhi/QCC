@@ -4,7 +4,7 @@
 
 > ⚠️ **Внимание:** Проект находится в активной стадии разработки. Код может быть нестабильным, а функции — отсутствовать. Следите за обновлениями!
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Language: C](https://img.shields.io/badge/Language-C-lightgrey.svg)](https://en.wikipedia.org/wiki/C_(programming_language))
 [![Build: Make](https://img.shields.io/badge/Build-Makefile-blue.svg)]()
 [![Platform: macOS / Linux](https://img.shields.io/badge/Platform-macOS%20%2F%20Linux-blue.svg)]()
