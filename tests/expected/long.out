@@ -1,0 +1,16 @@
+   0  PUSH_LONG 9000000000
+   1  TO_LONG
+   2  STORE large
+   3  LOAD  large
+   4  PUSH  25
+   5  ADD  
+   6  TO_LONG
+   7  STORE result
+   8  LOAD  result
+   9  PRINT
+  10  PUSH_LONG 9223372036854775807
+  11  TO_LONG
+  12  STORE maximum
+  13  LOAD  maximum
+  14  PRINT
+  15  EXIT  0

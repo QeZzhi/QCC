@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
+ * File: lexer.h
+ * Created: 2026-12-10 11:30
+ */
+
 // ============================================================
 // lexer.h — заголовок лексического анализатора для QCC
 // Лексер превращает исходный код Qora в список токенов.
@@ -29,16 +35,16 @@ typedef struct { // Структура лексера | Lexer struct
 // ------------------------------------------------------------
 
 // Создать лексер для исходного кода | Create lexer for source code
-Lexer* lexer_create(const char* source);
+Lexer* lexer_create(const char* source); // Создаёт лексер для исходного текста
 
 // Освободить память лексера | Free lexer memory
-void lexer_destroy(Lexer* lexer);
+void lexer_destroy(Lexer* lexer); // Освобождает память и состояние лексера
 
 /* Возвращает массив токенов, всегда заканчивающийся TOK_END.
    Сообщения об ошибках печатаются в stderr, признак — lexer->had_error. */
 // Returns an array of tokens, always ending with TOK_END.
 // Error messages are printed to stderr, flag — lexer->had_error.
 // Токенизировать исходник | Tokenize source
-Token* lexer_tokenize(Lexer* lexer, int* out_count);
+Token* lexer_tokenize(Lexer* lexer, int* out_count); // Разбирает исходный текст в массив токенов
 
 #endif // Конец include guard | End of include guard

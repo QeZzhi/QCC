@@ -1,0 +1,22 @@
+   0  PUSH  5
+   1  STORE a
+   2  LOAD  a
+   3  PUSH  0
+   4  LT   
+   5  JUMP_IF_FALSE 10
+   6  PUSH_STRING negative
+   7  PRINT
+   8  NEWLINE
+   9  JUMP  21
+  10  LOAD  a
+  11  PUSH  5
+  12  EQ   
+  13  JUMP_IF_FALSE 18
+  14  PUSH_STRING equal
+  15  PRINT
+  16  NEWLINE
+  17  JUMP  21
+  18  PUSH_STRING other
+  19  PRINT
+  20  NEWLINE
+  21  EXIT  0
