@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
  * File: main.c
- * Created: 2026-12-10 11:30
+ * Created: 2026-12-10 11:50
  */
 
 // ============================================================
@@ -25,11 +25,11 @@
 // ------------------------------------------------------------
 static void print_usage(const char* program) { // Справка | Usage
     printf("Qora compiler (QCC) %s\n\n", QCC_VERSION); // Версия | Version
-    printf("usage: %s <file.q> [-o <output.qc>]\n\n", program); // Использование | Usage
+    printf("usage: %s <file.q> [-o <output-name>]\n\n", program); // Использование | Usage
     printf("options:\n"); // Опции | Options
     printf("  -h, --help     show this help\n"); // Помощь | Help
     printf("      --version  show version\n"); // Версия | Version
-    printf("  -o <file>      save bytecode to file (binary)\n"); // Сохранить в файл | Save to file
+    printf("  -o <name>      save bytecode as <name>.qc (binary)\n"); // Сохранить .qc-файл | Save .qc file
     printf("\nIf -o is not specified, bytecode is printed to console as text.\n"); // Если нет -o — вывод в консоль | If no -o — print to console
     printf("Exit code is 1 if the file contains errors.\n"); // Код выхода | Exit code
 }
@@ -96,13 +96,28 @@ int main(int argc, char** argv) { // Главная функция | Main functi
     // === НОВАЯ ЛОГИКА: Сохранение в файл или вывод в консоль ===
     // Если передан флаг -o (argc >= 4 и argv[2] == "-o")
     if (argc >= 4 && strcmp(argv[2], "-o") == 0) {
-        const char* out_path = argv[3];
-        // Сохраняем байткод в бинарный файл .qc
-        if (bytecode_write_file(bc, out_path)) {
-            printf("Compiled successfully: %s -> %s\n", path, out_path);
-        } else {
-            fprintf(stderr, "error: cannot write to file '%s'\n", out_path);
+        const char* requested_path = argv[3];
+        size_t path_len = strlen(requested_path);
+        int has_qc_extension = path_len >= 3 &&
+            strcmp(requested_path + path_len - 3, ".qc") == 0;
+        char* out_path = NULL;
+        if (!has_qc_extension) {
+            out_path = xmalloc(path_len + sizeof(".qc"));
+            memcpy(out_path, requested_path, path_len);
+            memcpy(out_path + path_len, ".qc", sizeof(".qc"));
         }
+        const char* final_path = has_qc_extension ? requested_path : out_path;
+
+        // Сохраняем байткод в бинарный файл .qc
+        if (bytecode_write_file(bc, final_path)) {
+            printf("Compiled successfully: %s -> %s\n", path, final_path);
+        } else {
+            fprintf(stderr, "error: cannot write to file '%s'\n", final_path);
+            free(out_path);
+            bytecode_free(bc);
+            return 1;
+        }
+        free(out_path);
     } else {
         // Если флага -o нет — выводим байткод в консоль (как раньше)
         bytecode_dump(bc);
