@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
+ * File: bytecode.c
+ * Created: 2026-12-10 11:30
+ */
+
 // ============================================================
 // bytecode.c — реализация байт-кода для QCC
 // Байт-код — это список инструкций для QezVM (PUSH, ADD, PRINT и т.д.)

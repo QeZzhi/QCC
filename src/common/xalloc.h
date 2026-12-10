@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
+ * File: xalloc.h
+ * Created: 2026-12-10 11:30
+ */
+
 // ============================================================
 // xalloc.h — безопасные аллокаторы памяти для QCC
 // Обёртки над malloc/realloc/strdup с проверкой ошибок.

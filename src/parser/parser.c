@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
+ * File: parser.c
+ * Created: 2026-12-10 11:30
+ */
+
 #include "parser.h"
 #include <errno.h>
 #include <limits.h>

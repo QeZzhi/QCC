@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Emir (QeZzhi) - Qez Project
+ * File: writer.c
+ * Created: 2026-12-10 11:30
+ */
+
 #include "writer.h"
 #include <stdint.h>
 #include <stdlib.h>
