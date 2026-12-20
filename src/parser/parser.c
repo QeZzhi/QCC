@@ -475,13 +475,13 @@ static ASTNode* parse_statement(Parser* p) { // Разбирает один оп
         return ast_assign_create(name.value, value); // Создаёт узел присваивания
     } // Завершает текущую конструкцию или блок
 
-    ASTNode* expr = parse_expression(p); // Разбирает оператор-выражение
+    ASTNode* expr = parse_expression(p); // Разбирает выражение-оператор
     if (!expr) return NULL; // Прерывает разбор при ошибке выражения
     if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой
         ast_free(expr); // Освобождает выражение
         return NULL; // Передаёт признак ошибки
     } // Завершает текущую конструкцию или блок
-    return expr; // Возвращает разобранное выражение
+    return ast_expr_stmt_create(expr); // Помечает самостоятельное выражение для очистки результата генератором
 } // Завершает текущую конструкцию или блок
 
 BlockNode* parser_parse(Parser* p) { // Разбирает всю допустимую программу

@@ -223,6 +223,13 @@ static int gen_node(Bytecode* bc, const ASTNode* node, LoopContext* loop) { // �
             bytecode_add(bc, OP_JUMP, target); // Возвращает управление на проверку условия.
             return 0; // Сообщает об успешной генерации.
         } // Завершает обработку continue.
+
+        case NODE_EXPR_STMT: { // Генерирует выражение-оператор с удалением его результата со стека.
+            const ExprStmtNode* n = (const ExprStmtNode*)node; // Получает выражение из узла оператора.
+            if (gen_node(bc, n->expression, loop) != 0) return -1; // Генерирует выражение.
+            bytecode_add(bc, OP_POP, ""); // Не оставляет неиспользуемое значение на стеке.
+            return 0; // Сообщает об успешной генерации оператора.
+        } // Завершает обработку expression statement.
         
         // ----- Узел-вывод (print) -----
         case NODE_PRINT: { // Print | Print

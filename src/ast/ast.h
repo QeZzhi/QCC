@@ -39,7 +39,8 @@ typedef enum { // Тип узла AST | AST node type
     NODE_IF,       // Условная инструкция if с необязательной веткой else.
     NODE_WHILE,    // Цикл с проверкой условия перед каждой итерацией.
     NODE_BREAK,    // Немедленный выход из текущего цикла.
-    NODE_CONTINUE  // Переход к проверке условия текущего цикла.
+    NODE_CONTINUE, // Переход к проверке условия текущего цикла.
+    NODE_EXPR_STMT // Выражение, используемое как самостоятельный оператор.
 } NodeType; // Типы узлов, различаемые при обходе AST.
 
 typedef enum { // Тип значения, который хранится в объявлении переменной.
@@ -167,6 +168,11 @@ typedef struct { // Данные цикла while.
     ASTNode* body; // Блок, выполняемый пока условие истинно.
 } WhileNode; // Полный узел цикла.
 
+typedef struct { // Данные самостоятельного выражения-оператора.
+    ASTNode base; // Позволяет использовать ExprStmtNode как общий ASTNode.
+    ASTNode* expression; // Выражение, результат которого нужно удалить со стека.
+} ExprStmtNode; // Полный узел expression statement.
+
 // ------------------------------------------------------------
 // BlockNode — узел блока (несколько операторов подряд)
 // ------------------------------------------------------------
@@ -198,6 +204,7 @@ ASTNode* ast_if_create(ASTNode* condition, ASTNode* then_branch, ASTNode* else_b
 ASTNode* ast_while_create(ASTNode* condition, ASTNode* body); // Создаёт узел цикла while.
 ASTNode* ast_break_create(void); // Создаёт узел выхода из цикла.
 ASTNode* ast_continue_create(void); // Создаёт узел перехода к следующей итерации.
+ASTNode* ast_expr_stmt_create(ASTNode* expression); // Создаёт узел самостоятельного выражения-оператора.
 BlockNode* ast_block_create(void); // Создаёт пустой блок операторов.
 void ast_block_add(BlockNode* block, ASTNode* stmt); // Добавляет оператор в блок, передавая ему владение узлом.
 

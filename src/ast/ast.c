@@ -185,6 +185,13 @@ ASTNode* ast_continue_create(void) { // Создаёт узел continue.
     return node; // Возвращает готовый узел.
 } // Завершает создание узла continue.
 
+ASTNode* ast_expr_stmt_create(ASTNode* expression) { // Создаёт узел самостоятельного выражения-оператора.
+    ExprStmtNode* node = xmalloc(sizeof(ExprStmtNode)); // Выделяет память для выражения и его AST-узла.
+    node->base.type = NODE_EXPR_STMT; // Помечает узел как expression statement.
+    node->expression = expression; // Сохраняет выражение, результат которого нужно удалить со стека.
+    return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
+} // Завершает создание узла expression statement.
+
 // ------------------------------------------------------------
 // ast_block_create — создать пустой блок операторов
 // Выход: указатель на созданный BlockNode
@@ -277,6 +284,12 @@ void ast_free(ASTNode* node) { // Освобождает узел AST и все 
             ast_free(n->body); // Освобождает тело цикла.
             break; // Завершает обработку узла цикла.
         } // Завершает отдельную ветку NODE_WHILE.
+
+        case NODE_EXPR_STMT: { // Освобождает выражение самостоятельного оператора.
+            ExprStmtNode* n = (ExprStmtNode*)node; // Приводит общий указатель к структуре expression statement.
+            ast_free(n->expression); // Рекурсивно освобождает выражение.
+            break; // Завершает обработку узла expression statement.
+        } // Завершает отдельную ветку NODE_EXPR_STMT.
         
         case NODE_BLOCK: { // Обрабатывает список операторов, принадлежащих блоку.
             BlockNode* n = (BlockNode*)node; // Приводит общий указатель к структуре блока.
