@@ -14,4 +14,5 @@
   13  LOAD  i
   14  PRINT
   15  NEWLINE
-  16  EXIT  0
+  16  PUSH  0
+  17  RET  

@@ -545,21 +545,19 @@ static ASTNode* parse_statement(Parser* p) { // Разбирает один оп
     } // Завершает обработку continue
 
     if (match(p, TOK_RETURN)) { // Распознаёт оператор возврата
-        int sign = match(p, TOK_MINUS) ? -1 : 1; // Учитывает необязательный знак кода
-        Token number; // Резервирует числовой токен
-        if (!expect(p, TOK_NUMBER, &number)) return NULL; // Требует числовой литерал
-
-        char* end = NULL; // Готовит проверку конца преобразования
-        errno = 0; // Сбрасывает состояние ошибки преобразования
-        long value = strtol(number.value, &end, 10); // Преобразует код возврата
-        if (errno == ERANGE || !end || *end != '\0' || // Проверяет полный разбор кода
-            (sign > 0 && value > INT_MAX) || // Проверяет положительную границу
-            (sign < 0 && value > (long)INT_MAX + 1)) { // Проверяет отрицательную границу
-            parser_error(p, number.line, "main return code must be a 32-bit integer literal"); // Сообщает о недопустимом коде
-            return NULL; // Прерывает разбор
-        } // Завершает текущую конструкцию или блок
-        if (!expect(p, TOK_SEMICOLON, NULL)) return NULL; // Требует точку с запятой
-        return ast_return_create((int)(sign * value)); // Создаёт узел возврата
+        Token keyword = previous(p); // Сохраняет строку для диагностики.
+        ASTNode* value = parse_expression(p); // Разбирает вычисляемое возвращаемое выражение.
+        if (!value) return NULL; // Прерывает разбор при ошибке выражения.
+        if (!expect(p, TOK_SEMICOLON, NULL)) { // Требует точку с запятой.
+            ast_free(value); // Освобождает выражение при синтаксической ошибке.
+            return NULL; // Передаёт признак ошибки.
+        }
+        if (!is_numeric_type(expression_type(p, value))) { // main возвращает числовой код завершения.
+            parser_error(p, keyword.line, "main return expression must be numeric"); // Сообщает о неверном типе результата.
+            ast_free(value); // Освобождает выражение, которое не попадёт в AST.
+            return NULL; // Не допускает генерацию некорректного байткода.
+        }
+        return ast_return_create(value); // Создаёт узел с вычисляемым выражением возврата.
     } // Завершает текущую конструкцию или блок
 
     if (match(p, TOK_LET)) return parse_variable_declaration(p, TYPE_UNKNOWN); // Выводит тип по инициализатору.

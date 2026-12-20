@@ -110,6 +110,7 @@ static const char* opcode_name(OpCode op) { // Функция получения
         case OP_OR: return "OR"; // Логическое ИЛИ
         case OP_NOT: return "NOT"; // Логическое НЕ
         case OP_NEG: return "NEG"; // Унарный минус
+        case OP_RET: return "RET"; // Завершить выполнение значением со стека
         case OP_JUMP: return "JUMP"; // Выполнить переход
         case OP_JUMP_IF_FALSE: return "JUMP_IF_FALSE"; // Перейти при ложном значении
         case OP_PUSH_STRING: return "PUSH_STRING"; // Поместить строку на стек

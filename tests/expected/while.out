@@ -22,4 +22,5 @@
   21  PRINT
   22  NEWLINE
   23  JUMP  2
-  24  EXIT  0
+  24  PUSH  0
+  25  RET  

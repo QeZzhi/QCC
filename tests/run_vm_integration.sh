@@ -22,6 +22,7 @@ run_case() {
     name=$1
     source=$2
     expected=$3
+    expected_status=$4
 
     if ! "$QCC" "$source" -o "$TMP/$name.qc" >"$TMP/$name.qcc.stdout" 2>"$TMP/$name.qcc.stderr"; then
         echo "integration test: QCC failed to compile $name.q" >&2
@@ -29,8 +30,10 @@ run_case() {
         return 1
     fi
 
-    if ! (ulimit -t 10; "$QEZVM" "$TMP/$name.qc") >"$TMP/$name.vm.stdout" 2>"$TMP/$name.vm.stderr"; then
-        echo "integration test: QezVM failed to execute $name.qc" >&2
+    (ulimit -t 10; "$QEZVM" "$TMP/$name.qc") >"$TMP/$name.vm.stdout" 2>"$TMP/$name.vm.stderr"
+    actual_status=$?
+    if [ "$actual_status" -ne "$expected_status" ]; then
+        echo "integration test: QezVM returned $actual_status for $name.qc, expected $expected_status" >&2
         cat "$TMP/$name.vm.stderr" >&2
         return 1
     fi
@@ -43,5 +46,6 @@ run_case() {
     echo "ok   qcc-to-qezvm $name"
 }
 
-run_case while "$ROOT/tests/cases/while.q" "$ROOT/tests/expected_vm/while.stdout" &&
-    run_case break_continue "$ROOT/tests/cases/break_continue.q" "$ROOT/tests/expected_vm/break_continue.stdout"
+run_case while "$ROOT/tests/cases/while.q" "$ROOT/tests/expected_vm/while.stdout" 0 &&
+    run_case break_continue "$ROOT/tests/cases/break_continue.q" "$ROOT/tests/expected_vm/break_continue.stdout" 0 &&
+    run_case return_expression "$ROOT/tests/cases/return_expression.q" "$ROOT/tests/expected_vm/return_expression.stdout" 5

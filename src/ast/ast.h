@@ -94,7 +94,7 @@ typedef struct { // Данные логического литерала.
 
 typedef struct { // Данные оператора return из функции main.
     ASTNode base; // Позволяет использовать ReturnNode как общий ASTNode.
-    int value; // Код завершения программы.
+    ASTNode* value; // Выражение, вычисляемое перед завершением main.
 } ReturnNode; // Полный узел оператора return.
 
 // ------------------------------------------------------------
@@ -198,7 +198,7 @@ ASTNode* ast_float_create(float value); // Создаёт узел литера�
 ASTNode* ast_double_create(double value); // Создаёт узел литерала double.
 ASTNode* ast_long_create(int64_t value); // Создаёт узел 64-битного целочисленного литерала.
 ASTNode* ast_bool_create(int value); // Создаёт узел логического литерала.
-ASTNode* ast_return_create(int value); // Создаёт узел с кодом возврата из main.
+ASTNode* ast_return_create(ASTNode* value); // Создаёт узел с выражением возврата из main.
 ASTNode* ast_string_create(const char* value); // Создаёт узел строкового литерала.
 ASTNode* ast_char_create(unsigned char value); // Создаёт узел ASCII-символа.
 ASTNode* ast_var_create(const char* name); // Создаёт ссылку на переменную с копией её имени.

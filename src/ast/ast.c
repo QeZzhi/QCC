@@ -80,10 +80,10 @@ ASTNode* ast_bool_create(int value) { // Создаёт узел для буле
     return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
 } // Завершает создание узла bool.
 
-ASTNode* ast_return_create(int value) { // Создаёт узел оператора return для main.
-    ReturnNode* node = xmalloc(sizeof(ReturnNode)); // Выделяет память для значения return.
+ASTNode* ast_return_create(ASTNode* value) { // Создаёт узел оператора return для main.
+    ReturnNode* node = xmalloc(sizeof(ReturnNode)); // Выделяет память для выражения возврата.
     node->base.type = NODE_RETURN; // Помечает узел как оператор возврата.
-    node->value = value; // Сохраняет код завершения программы.
+    node->value = value; // Сохраняет выражение, результат которого станет кодом завершения.
     return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
 } // Завершает создание узла return.
 
@@ -243,8 +243,11 @@ void ast_free(ASTNode* node) { // Освобождает узел AST и все 
         case NODE_LONG: // Значение long также не выделяется отдельно.
         case NODE_BOOL: // Значение bool не требует отдельной очистки.
         case NODE_CHAR: // ASCII-код символа хранится внутри структуры узла.
-        case NODE_RETURN: // Код возврата хранится прямо в структуре.
             break; // Для этих узлов достаточно освободить саму структуру ниже.
+
+        case NODE_RETURN: // Обрабатывает выражение оператора return.
+            ast_free(((ReturnNode*)node)->value); // Освобождает возвращаемое выражение.
+            break; // Завершает обработку return.
         
         case NODE_VAR: // Обрабатывает ссылку на переменную.
             free(((VarNode*)node)->name); // Освобождает скопированное имя переменной.

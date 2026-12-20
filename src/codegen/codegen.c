@@ -82,10 +82,9 @@ static int gen_node(Bytecode* bc, const ASTNode* node, LoopContext* loop) { // �
         } // Завершаем ветку обработки узла bool
 
         case NODE_RETURN: { // Обрабатываем узел возврата
-            const ReturnNode* n = (const ReturnNode*)node; // Получаем код возврата узла
-            char buf[32]; // Резервируем буфер для кода возврата
-            snprintf(buf, sizeof(buf), "%d", n->value); // Преобразуем код возврата в текст
-            bytecode_add(bc, OP_EXIT, buf); // Добавляем инструкцию завершения
+            const ReturnNode* n = (const ReturnNode*)node; // Получаем выражение возврата.
+            if (gen_node(bc, n->value, loop) != 0) return -1; // Вычисляет значение перед завершением main.
+            bytecode_add(bc, OP_RET, ""); // Завершает выполнение значением с вершины стека.
             return 0; // Сообщаем об успешной генерации
         } // Завершаем ветку обработки узла возврата
         
