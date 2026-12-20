@@ -4,8 +4,6 @@ set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 QCC="$ROOT/build/qcc"
 QEZVM=${QEZVM:-"$ROOT/../QezVM/qezvm"}
-SOURCE="$ROOT/tests/cases/while.q"
-EXPECTED="$ROOT/tests/expected_vm/while.stdout"
 
 if [ ! -x "$QCC" ]; then
     echo "integration test: $QCC not found; run 'make' first" >&2
@@ -20,21 +18,30 @@ fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-if ! "$QCC" "$SOURCE" -o "$TMP/while.qc" >"$TMP/qcc.stdout" 2>"$TMP/qcc.stderr"; then
-    echo "integration test: QCC failed to compile while.q" >&2
-    cat "$TMP/qcc.stderr" >&2
-    exit 1
-fi
+run_case() {
+    name=$1
+    source=$2
+    expected=$3
 
-if ! "$QEZVM" "$TMP/while.qc" >"$TMP/vm.stdout" 2>"$TMP/vm.stderr"; then
-    echo "integration test: QezVM failed to execute while.qc" >&2
-    cat "$TMP/vm.stderr" >&2
-    exit 1
-fi
+    if ! "$QCC" "$source" -o "$TMP/$name.qc" >"$TMP/$name.qcc.stdout" 2>"$TMP/$name.qcc.stderr"; then
+        echo "integration test: QCC failed to compile $name.q" >&2
+        cat "$TMP/$name.qcc.stderr" >&2
+        return 1
+    fi
 
-if ! diff -u "$EXPECTED" "$TMP/vm.stdout"; then
-    echo "integration test: QezVM output differs from expected output" >&2
-    exit 1
-fi
+    if ! (ulimit -t 10; "$QEZVM" "$TMP/$name.qc") >"$TMP/$name.vm.stdout" 2>"$TMP/$name.vm.stderr"; then
+        echo "integration test: QezVM failed to execute $name.qc" >&2
+        cat "$TMP/$name.vm.stderr" >&2
+        return 1
+    fi
 
-echo "ok   qcc-to-qezvm while execution"
+    if ! diff -u "$expected" "$TMP/$name.vm.stdout"; then
+        echo "integration test: QezVM output for $name differs from expected output" >&2
+        return 1
+    fi
+
+    echo "ok   qcc-to-qezvm $name"
+}
+
+run_case while "$ROOT/tests/cases/while.q" "$ROOT/tests/expected_vm/while.stdout" &&
+    run_case break_continue "$ROOT/tests/cases/break_continue.q" "$ROOT/tests/expected_vm/break_continue.stdout"
