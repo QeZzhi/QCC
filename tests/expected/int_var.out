@@ -8,4 +8,5 @@
    7  STORE y
    8  LOAD  y
    9  PRINT
-  10  EXIT  0
+  10  PUSH  0
+  11  RET  

@@ -6,12 +6,13 @@ CPPFLAGS ?= -Isrc
 
 BUILD := build
 BIN   := $(BUILD)/qcc
+QEZVM_DIR ?= ../QezVM
 SRC   := $(wildcard src/*.c src/*/*.c)
 OBJ   := $(patsubst src/%.c,$(BUILD)/obj/%.o,$(SRC))
 DEP   := $(OBJ:.o=.d)
 SANFLAGS := $(CSTD) $(WARN) -O1 -g -fsanitize=address,undefined
 
-.PHONY: all clean test sanitize
+.PHONY: all clean test integration-test sanitize
 
 all: $(BIN)
 
@@ -26,6 +27,11 @@ $(BUILD)/obj/%.o: src/%.c
 
 test: $(BIN)
 	@./tests/run.sh
+	@$(MAKE) integration-test
+
+integration-test: $(BIN)
+	@$(MAKE) -C "$(QEZVM_DIR)"
+	@QEZVM="$(abspath $(QEZVM_DIR))/qezvm" sh ./tests/run_vm_integration.sh
 
 sanitize:
 	@$(MAKE) clean

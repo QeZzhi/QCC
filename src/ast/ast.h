@@ -32,11 +32,16 @@ typedef enum { // Тип узла AST | AST node type
     NODE_CHAR, // ASCII-символ в одинарных кавычках.
     NODE_VAR,       // Ссылка на переменную (например, x) | Variable reference
     NODE_BINARY_OP, // Бинарная операция (например, a + b) | Binary operation
+    NODE_UNARY_OP,  // Унарная операция (например, !x или -x)
     NODE_ASSIGN,    // Присваивание (например, x = 5) | Assignment
     NODE_LET,       // Объявление переменной (например, let x = 5) | Let declaration
     NODE_PRINT,     // Оператор вывода (например, print(5)) | Print statement
     NODE_BLOCK,     // Блок операторов (фигурные скобки { ... }) | Block of statements
-    NODE_IF        // Условная инструкция if с необязательной веткой else.
+    NODE_IF,       // Условная инструкция if с необязательной веткой else.
+    NODE_WHILE,    // Цикл с проверкой условия перед каждой итерацией.
+    NODE_BREAK,    // Немедленный выход из текущего цикла.
+    NODE_CONTINUE, // Переход к проверке условия текущего цикла.
+    NODE_EXPR_STMT // Выражение, используемое как самостоятельный оператор.
 } NodeType; // Типы узлов, различаемые при обходе AST.
 
 typedef enum { // Тип значения, который хранится в объявлении переменной.
@@ -89,7 +94,7 @@ typedef struct { // Данные логического литерала.
 
 typedef struct { // Данные оператора return из функции main.
     ASTNode base; // Позволяет использовать ReturnNode как общий ASTNode.
-    int value; // Код завершения программы.
+    ASTNode* value; // Выражение, вычисляемое перед завершением main.
 } ReturnNode; // Полный узел оператора return.
 
 // ------------------------------------------------------------
@@ -122,6 +127,12 @@ typedef struct { // Узел бинарной операции | Binary operatio
     ASTNode* left;  // Левый операнд | Left operand
     ASTNode* right; // Правый операнд | Right operand
 } BinaryOpNode; // Полный узел бинарного выражения.
+
+typedef struct { // Узел унарной операции.
+    ASTNode base; // Позволяет использовать UnaryOpNode как общий ASTNode.
+    char* op; // Оператор "!" или "u-".
+    ASTNode* operand; // Выражение, к которому применяется оператор.
+} UnaryOpNode; // Полный узел унарного выражения.
 
 // ------------------------------------------------------------
 // AssignNode — узел присваивания (x = ...)
@@ -158,6 +169,17 @@ typedef struct { // Данные условной инструкции if/else.
     ASTNode* else_branch; // Блок else или вложенный if; NULL означает отсутствие else.
 } IfNode; // Полный узел условия.
 
+typedef struct { // Данные цикла while.
+    ASTNode base; // Позволяет использовать WhileNode как общий ASTNode.
+    ASTNode* condition; // Выражение, проверяемое перед каждой итерацией.
+    ASTNode* body; // Блок, выполняемый пока условие истинно.
+} WhileNode; // Полный узел цикла.
+
+typedef struct { // Данные самостоятельного выражения-оператора.
+    ASTNode base; // Позволяет использовать ExprStmtNode как общий ASTNode.
+    ASTNode* expression; // Выражение, результат которого нужно удалить со стека.
+} ExprStmtNode; // Полный узел expression statement.
+
 // ------------------------------------------------------------
 // BlockNode — узел блока (несколько операторов подряд)
 // ------------------------------------------------------------
@@ -176,16 +198,21 @@ ASTNode* ast_float_create(float value); // Создаёт узел литера�
 ASTNode* ast_double_create(double value); // Создаёт узел литерала double.
 ASTNode* ast_long_create(int64_t value); // Создаёт узел 64-битного целочисленного литерала.
 ASTNode* ast_bool_create(int value); // Создаёт узел логического литерала.
-ASTNode* ast_return_create(int value); // Создаёт узел с кодом возврата из main.
+ASTNode* ast_return_create(ASTNode* value); // Создаёт узел с выражением возврата из main.
 ASTNode* ast_string_create(const char* value); // Создаёт узел строкового литерала.
 ASTNode* ast_char_create(unsigned char value); // Создаёт узел ASCII-символа.
 ASTNode* ast_var_create(const char* name); // Создаёт ссылку на переменную с копией её имени.
 ASTNode* ast_binary_create(const char* op, ASTNode* left, ASTNode* right); // Создаёт узел операции с левым и правым операндами.
+ASTNode* ast_unary_create(const char* op, ASTNode* operand); // Создаёт узел унарной операции.
 ASTNode* ast_assign_create(const char* name, ASTNode* value); // Создаёт узел присваивания переменной.
 ASTNode* ast_let_create(const char* name, ValueType type, ASTNode* value); // Создаёт узел объявления с типом и инициализатором.
 ASTNode* ast_print_create(ASTNode* value); // Создаёт узел print без переноса строки.
 ASTNode* ast_println_create(ASTNode* value); // Создаёт узел println с переносом строки.
 ASTNode* ast_if_create(ASTNode* condition, ASTNode* then_branch, ASTNode* else_branch); // Создаёт узел условия с двумя ветками.
+ASTNode* ast_while_create(ASTNode* condition, ASTNode* body); // Создаёт узел цикла while.
+ASTNode* ast_break_create(void); // Создаёт узел выхода из цикла.
+ASTNode* ast_continue_create(void); // Создаёт узел перехода к следующей итерации.
+ASTNode* ast_expr_stmt_create(ASTNode* expression); // Создаёт узел самостоятельного выражения-оператора.
 BlockNode* ast_block_create(void); // Создаёт пустой блок операторов.
 void ast_block_add(BlockNode* block, ASTNode* stmt); // Добавляет оператор в блок, передавая ему владение узлом.
 

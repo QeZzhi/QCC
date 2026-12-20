@@ -101,12 +101,21 @@ static const char* opcode_name(OpCode op) { // Функция получения
         case OP_EXIT: return "EXIT"; // Завершить выполнение
         case OP_NEWLINE: return "NEWLINE"; // Перевести строку
         case OP_EQ: return "EQ"; // Сравнить на равенство
+        case OP_NE: return "NE"; // Сравнить на неравенство
         case OP_GT: return "GT"; // Сравнить больше
+        case OP_GE: return "GE"; // Сравнить больше или равно
         case OP_LT: return "LT"; // Сравнить меньше
+        case OP_LE: return "LE"; // Сравнить меньше или равно
+        case OP_AND: return "AND"; // Логическое И
+        case OP_OR: return "OR"; // Логическое ИЛИ
+        case OP_NOT: return "NOT"; // Логическое НЕ
+        case OP_NEG: return "NEG"; // Унарный минус
+        case OP_RET: return "RET"; // Завершить выполнение значением со стека
         case OP_JUMP: return "JUMP"; // Выполнить переход
         case OP_JUMP_IF_FALSE: return "JUMP_IF_FALSE"; // Перейти при ложном значении
         case OP_PUSH_STRING: return "PUSH_STRING"; // Поместить строку на стек
         case OP_PUSH_CHAR: return "PUSH_CHAR"; // Поместить ASCII-символ на стек
+        case OP_POP: return "POP"; // Удалить значение со стека
     } // Скобка закрывающая проверку switch | Bracket that closes the switch check |
     return "???"; // Неизвестная операция | Unknown operation
 } // Скобка закрывающая тело массива opcode_name | Bracket covering the body of the opcode_name array

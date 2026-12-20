@@ -72,15 +72,21 @@ static int jump_target_offset(const Bytecode* bc, const Instruction* ins,
 
 int bytecode_write_file(const Bytecode* bc, const char* filename) { // Сериализует байт-код в бинарный файл
     FILE* file = fopen(filename, "wb"); // Открываем файл для бинарной записи
-    if (!file) return 0; // Сообщаем об ошибке открытия
+    if (!file) return 1; // Сообщаем об ошибке открытия
 
     // 1. Записываем магию
     uint32_t magic = QEZVM_MAGIC; // Загружаем магическое число формата
-    fwrite(&magic, sizeof(uint32_t), 1, file); // Записываем магию в файл
+    if (fwrite(&magic, sizeof(uint32_t), 1, file) != 1) { // Проверяем запись магии
+        fclose(file); // Закрываем файл после ошибки записи
+        return 1; // Сообщаем об ошибке
+    } // Завершаем проверку записи магии
 
     // 2. Записываем количество инструкций
     uint32_t count = bc->count; // Получаем число инструкций
-    fwrite(&count, sizeof(uint32_t), 1, file); // Записываем число инструкций
+    if (fwrite(&count, sizeof(uint32_t), 1, file) != 1) { // Проверяем запись числа инструкций
+        fclose(file); // Закрываем файл после ошибки записи
+        return 1; // Сообщаем об ошибке
+    } // Завершаем проверку записи числа инструкций
 
     // 3. Записываем инструкции
     for (int i = 0; i < bc->count; i++) { // Перебираем все инструкции байт-кода
@@ -88,27 +94,30 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) { // Сери�
         
         // Записываем ТОЛЬКО опкод (1 байт)
         uint8_t op = (uint8_t)ins->op; // Приводим опкод к однобайтовому представлению
-        fwrite(&op, sizeof(uint8_t), 1, file); // Записываем опкод в файл
+        if (fwrite(&op, sizeof(uint8_t), 1, file) != 1) { // Проверяем запись опкода
+            fclose(file); // Закрываем файл после ошибки записи
+            return 1; // Сообщаем об ошибке
+        } // Завершаем проверку записи опкода
 
         // Записываем аргумент ТОЛЬКО если он есть в опкоде
         if (ins->op == OP_PUSH) { // Обрабатываем инструкцию целочисленного пуша
             int32_t val = (int32_t)strtol(ins->arg ? ins->arg : "0", NULL, 10); // Разбираем целое значение
             if (!write_u32_le(file, (uint32_t)val)) { // Проверяем ошибку записи PUSH
                 fclose(file); // Закрываем файл при ошибке записи
-                return 0; // Сообщаем об ошибке записи
+                return 1; // Сообщаем об ошибке записи
             } // Завершаем обработку ошибки записи PUSH
         } else if (ins->op == OP_EXIT) { // Обрабатываем инструкцию завершения
             int32_t value = (int32_t)strtol(ins->arg ? ins->arg : "0", NULL, 10); // Разбираем код завершения
             if (!write_u32_le(file, (uint32_t)value)) { // Проверяем ошибку записи EXIT
                 fclose(file); // Закрываем файл при ошибке записи
-                return 0; // Сообщаем об ошибке записи
+                return 1; // Сообщаем об ошибке записи
             } // Завершаем обработку ошибки записи EXIT
         } else if (ins->op == OP_JUMP || ins->op == OP_JUMP_IF_FALSE) { // Обрабатываем инструкции перехода
             uint32_t target_offset; // Сюда попадёт байтовое смещение цели
             if (!jump_target_offset(bc, ins, &target_offset) ||
                 !write_u32_le(file, target_offset)) {
                 fclose(file); // Закрываем файл при ошибке перехода
-                return 0; // Сообщаем об ошибке записи
+                return 1; // Сообщаем об ошибке записи
             } // Завершаем обработку ошибки записи перехода
         } else if (ins->op == OP_PUSH_FLOAT) { // Обрабатываем инструкцию пуша float
             float value = strtof(ins->arg ? ins->arg : "0", NULL); // Разбираем значение float
@@ -116,7 +125,7 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) { // Сери�
             memcpy(&bits, &value, sizeof(bits)); // Копируем IEEE-биты значения
             if (!write_u32_le(file, bits)) { // Проверяем ошибку записи битов float
                 fclose(file); // Закрываем файл при ошибке записи
-                return 0; // Сообщаем об ошибке записи
+                return 1; // Сообщаем об ошибке записи
             } // Завершаем обработку ошибки записи float
         } else if (ins->op == OP_PUSH_DOUBLE) { // Обрабатываем инструкцию пуша double
             double value = strtod(ins->arg ? ins->arg : "0", NULL); // Разбираем значение double
@@ -124,7 +133,7 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) { // Сери�
             memcpy(&bits, &value, sizeof(bits)); // Копируем IEEE-биты значения
             if (!write_u64_le(file, bits)) { // Проверяем ошибку записи битов double
                 fclose(file); // Закрываем файл при ошибке записи
-                return 0; // Сообщаем об ошибке записи
+                return 1; // Сообщаем об ошибке записи
             } // Завершаем обработку ошибки записи double
         } else if (ins->op == OP_PUSH_LONG) { // Обрабатываем инструкцию пуша long
             int64_t value = (int64_t)strtoll(ins->arg ? ins->arg : "0", NULL, 10); // Разбираем 64-битное целое
@@ -132,13 +141,13 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) { // Сери�
             memcpy(&bits, &value, sizeof(bits)); // Копируем биты значения
             if (!write_u64_le(file, bits)) { // Проверяем ошибку записи битов long
                 fclose(file); // Закрываем файл при ошибке записи
-                return 0; // Сообщаем об ошибке записи
+                return 1; // Сообщаем об ошибке записи
             } // Завершаем обработку ошибки записи long
         } else if (ins->op == OP_PUSH_BOOL) { // Обрабатываем инструкцию пуша bool
             uint8_t value = (uint8_t)(ins->arg && ins->arg[0] == '1'); // Преобразуем текстовое значение в 0 или 1
             if (fwrite(&value, sizeof(value), 1, file) != 1) { // Проверяем ошибку записи bool
                 fclose(file); // Закрываем файл при ошибке записи
-                return 0; // Сообщаем об ошибке записи
+                return 1; // Сообщаем об ошибке записи
             } // Завершаем обработку ошибки записи bool
         } // Завершаем ветку сериализации bool
         else if (ins->op == OP_PUSH_CHAR) { // Обрабатывает ASCII-символ
@@ -146,12 +155,12 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) { // Сери�
             unsigned long parsed = strtoul(ins->arg ? ins->arg : "", &end, 10); // Разбирает ASCII-код из аргумента
             if (!ins->arg || !end || *end != '\0' || parsed > 0x7f) { // Проверяет допустимость ASCII-кода
                 fclose(file); // Закрывает файл при неверном коде символа
-                return 0; // Сообщает об ошибке сериализации
+                return 1; // Сообщает об ошибке сериализации
             } // Завершает проверку допустимости ASCII-кода
             uint8_t value = (uint8_t)parsed; // Преобразует код в один байт
             if (fwrite(&value, sizeof(value), 1, file) != 1) { // Проверяет ошибку записи символа
                 fclose(file); // Закрывает файл при ошибке записи
-                return 0; // Сообщает об ошибке записи символа
+                return 1; // Сообщает об ошибке записи символа
             } // Завершает обработку ошибки записи символа
         } // Завершает обработку ASCII-символа
         // === ОБНОВЛЕНО: Добавлен OP_PRINT_STR ===
@@ -160,12 +169,12 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) { // Сери�
             uint32_t len = ins->arg ? (uint32_t)strlen(ins->arg) : 0; // Вычисляем длину строкового аргумента
             if (!write_u32_le(file, len)) { // Проверяем ошибку записи длины строки
                 fclose(file); // Закрываем файл при ошибке записи длины
-                return 0; // Сообщаем об ошибке записи
+                return 1; // Сообщаем об ошибке записи
             } // Завершаем обработку ошибки записи длины строки
             if (len > 0) { // Записываем данные только для непустой строки
                 if (fwrite(ins->arg, 1, len, file) != len) {
                     fclose(file); // Закрываем файл при ошибке записи текста
-                    return 0; // Сообщаем об ошибке записи
+                    return 1; // Сообщаем об ошибке записи
                 } // Завершаем обработку ошибки записи текста
             } // Завершаем условие непустой строки
         } // Завершаем ветку строкового аргумента
@@ -173,6 +182,6 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) { // Сери�
         // МЫ НИЧЕГО НЕ ПИШЕМ. Опкод закончился, идем к следующему.
     } // Завершаем перебор инструкций при сериализации
 
-    fclose(file); // Закрываем успешно записанный файл
-    return 1; // Сообщаем об успешной сериализации
+    if (fclose(file) != 0) return 1; // Проверяем сбой сброса буфера или закрытия файла
+    return 0; // Сообщаем об успешной сериализации
 } // Завершаем сериализацию байт-кода

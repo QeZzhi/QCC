@@ -56,6 +56,11 @@ static char* read_file(const char* path) { // Чтение файла | Read fil
 
     char* buffer = xmalloc((size_t)size + 1); // Выделяем память под файл + '\0' | Allocate memory for file + '\0'
     size_t read = fread(buffer, 1, (size_t)size, file); // Читаем файл | Read file
+    if (read != (size_t)size) { // Проверяем, что файл прочитан целиком
+        free(buffer); // Освобождаем буфер неполного файла
+        fclose(file); // Закрываем файл после ошибки чтения
+        return NULL; // Не передаём компилятору обрезанный исходник
+    } // Завершаем обработку неполного чтения
     buffer[read] = '\0'; // Завершаем строку | Terminate string
 
     fclose(file); // Закрываем файл | Close file
@@ -109,7 +114,7 @@ int main(int argc, char** argv) { // Главная функция | Main functi
         const char* final_path = has_qc_extension ? requested_path : out_path; // Выбираем итоговый путь
 
         // Сохраняем байткод в бинарный файл .qc
-        if (bytecode_write_file(bc, final_path)) { // Проверяем успешность записи бинарного файла
+        if (bytecode_write_file(bc, final_path) == 0) { // Проверяем успешность записи бинарного файла
             printf("Compiled successfully: %s -> %s\n", path, final_path); // Сообщаем о успешной компиляции
         } else { // Обрабатываем ошибку записи бинарного файла
             fprintf(stderr, "error: cannot write to file '%s'\n", final_path); // Сообщаем об ошибке записи

@@ -16,7 +16,7 @@
 
 #include "bytecode/bytecode.h" // Нужен тип Bytecode | Need Bytecode type
 
-#define QCC_VERSION "0.2.0" // Версия компилятора | Compiler version
+#define QCC_VERSION "0.5.0" // Версия компилятора | Compiler version
 
 /*
  * Компилирует исходник Qora в байткод.

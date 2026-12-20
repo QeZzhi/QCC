@@ -17,6 +17,14 @@
 #include "../ast/ast.h"        // Нужны типы AST (BlockNode, ASTNode) | Need AST types (BlockNode, ASTNode)
 #include "../lexer/token.h"    // Нужны типы Token и TokenType | Need Token and TokenType types
 
+typedef struct {
+    char* name;
+    char* storage_name;
+    ValueType type;
+    int scope_depth;
+    int initialized;
+} ParserSymbol;
+
 // ------------------------------------------------------------
 // Parser — структура парсера
 // Хранит массив токенов, позицию и флаг ошибки
@@ -26,6 +34,12 @@ typedef struct { // Структура парсера | Parser struct
     int count; // Количество токенов | Token count
     int pos; // Текущая позиция в массиве | Current position in array
     int had_error; // 1, если парсер уже сообщил об ошибке | 1 if parser already reported an error
+    int loop_depth; // Глубина вложенности циклов для проверки break и continue
+    ParserSymbol* symbols; // Известные объявления для определения типов выражений
+    int symbol_count; // Число сохранённых символов
+    int symbol_capacity; // Ёмкость массива символов
+    int scope_depth; // Текущая глубина области видимости
+    unsigned int next_symbol_id; // Уникальный суффикс для затенённых переменных
 } Parser; // Конец структуры Parser | End of Parser struct
 
 // ------------------------------------------------------------
