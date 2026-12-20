@@ -19,7 +19,10 @@
 
 typedef struct {
     char* name;
+    char* storage_name;
     ValueType type;
+    int scope_depth;
+    int initialized;
 } ParserSymbol;
 
 // ------------------------------------------------------------
@@ -35,6 +38,8 @@ typedef struct { // Структура парсера | Parser struct
     ParserSymbol* symbols; // Известные объявления для определения типов выражений
     int symbol_count; // Число сохранённых символов
     int symbol_capacity; // Ёмкость массива символов
+    int scope_depth; // Текущая глубина области видимости
+    unsigned int next_symbol_id; // Уникальный суффикс для затенённых переменных
 } Parser; // Конец структуры Parser | End of Parser struct
 
 // ------------------------------------------------------------
