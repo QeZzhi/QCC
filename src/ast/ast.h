@@ -36,7 +36,10 @@ typedef enum { // Тип узла AST | AST node type
     NODE_LET,       // Объявление переменной (например, let x = 5) | Let declaration
     NODE_PRINT,     // Оператор вывода (например, print(5)) | Print statement
     NODE_BLOCK,     // Блок операторов (фигурные скобки { ... }) | Block of statements
-    NODE_IF        // Условная инструкция if с необязательной веткой else.
+    NODE_IF,       // Условная инструкция if с необязательной веткой else.
+    NODE_WHILE,    // Цикл с проверкой условия перед каждой итерацией.
+    NODE_BREAK,    // Немедленный выход из текущего цикла.
+    NODE_CONTINUE  // Переход к проверке условия текущего цикла.
 } NodeType; // Типы узлов, различаемые при обходе AST.
 
 typedef enum { // Тип значения, который хранится в объявлении переменной.
@@ -158,6 +161,12 @@ typedef struct { // Данные условной инструкции if/else.
     ASTNode* else_branch; // Блок else или вложенный if; NULL означает отсутствие else.
 } IfNode; // Полный узел условия.
 
+typedef struct { // Данные цикла while.
+    ASTNode base; // Позволяет использовать WhileNode как общий ASTNode.
+    ASTNode* condition; // Выражение, проверяемое перед каждой итерацией.
+    ASTNode* body; // Блок, выполняемый пока условие истинно.
+} WhileNode; // Полный узел цикла.
+
 // ------------------------------------------------------------
 // BlockNode — узел блока (несколько операторов подряд)
 // ------------------------------------------------------------
@@ -186,6 +195,9 @@ ASTNode* ast_let_create(const char* name, ValueType type, ASTNode* value); // С
 ASTNode* ast_print_create(ASTNode* value); // Создаёт узел print без переноса строки.
 ASTNode* ast_println_create(ASTNode* value); // Создаёт узел println с переносом строки.
 ASTNode* ast_if_create(ASTNode* condition, ASTNode* then_branch, ASTNode* else_branch); // Создаёт узел условия с двумя ветками.
+ASTNode* ast_while_create(ASTNode* condition, ASTNode* body); // Создаёт узел цикла while.
+ASTNode* ast_break_create(void); // Создаёт узел выхода из цикла.
+ASTNode* ast_continue_create(void); // Создаёт узел перехода к следующей итерации.
 BlockNode* ast_block_create(void); // Создаёт пустой блок операторов.
 void ast_block_add(BlockNode* block, ASTNode* stmt); // Добавляет оператор в блок, передавая ему владение узлом.
 

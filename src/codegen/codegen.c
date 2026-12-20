@@ -15,13 +15,31 @@
 
 #include <stdio.h>  // fprintf, snprintf | fprintf, snprintf
 #include <string.h> // strcmp | strcmp
+#include <stdlib.h> // free | free
+#include "../common/xalloc.h" // xrealloc | xrealloc
+
+typedef struct LoopContext { // Контекст переходов для текущего вложенного цикла.
+    int continue_target; // Адрес начала проверки условия для continue.
+    int* break_jumps; // Индексы переходов, которые выходят из этого цикла.
+    int break_count; // Число отложенных переходов break.
+    int break_capacity; // Выделенная ёмкость списка переходов break.
+} LoopContext; // Контекст управления циклом.
+
+static void loop_add_break(LoopContext* loop, int jump_index) { // Сохраняет переход break до определения конца цикла.
+    if (loop->break_count >= loop->break_capacity) { // Проверяет, осталось ли место в списке.
+        loop->break_capacity = loop->break_capacity ? loop->break_capacity * 2 : 4; // Увеличивает список по мере необходимости.
+        loop->break_jumps = xrealloc(loop->break_jumps,
+                                     sizeof(int) * (size_t)loop->break_capacity); // Выделяет место для новых переходов.
+    } // Завершает проверку ёмкости списка.
+    loop->break_jumps[loop->break_count++] = jump_index; // Добавляет индекс перехода к списку.
+} // Завершает сохранение перехода break.
 
 // 0 — успех, -1 — ошибка (сообщение уже напечатано)
 // 0 — success, -1 — error (message already printed)
 // ------------------------------------------------------------
 // gen_node — рекурсивно генерирует байт-код для одного узла AST
 // ------------------------------------------------------------
-static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация байт-кода для узла | Generate bytecode for node
+static int gen_node(Bytecode* bc, const ASTNode* node, LoopContext* loop) { // Генерация байт-кода с контекстом цикла
     switch (node->type) { // Смотрим тип узла | Check node type
         
         // ----- Узел-число -----
@@ -95,7 +113,7 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
         // ----- Узел-объявление переменной (let) -----
         case NODE_LET: { // Let | Let
             const LetNode* n = (const LetNode*)node; // Приводим к LetNode | Cast to LetNode
-            if (gen_node(bc, n->value) != 0) return -1; // Сначала генерируем выражение справа | First generate right expression
+            if (gen_node(bc, n->value, loop) != 0) return -1; // Сначала генерируем выражение справа | First generate right expression
             if (n->type == TYPE_FLOAT) bytecode_add(bc, OP_TO_FLOAT, ""); // Приводим значение к float
             if (n->type == TYPE_LONG) bytecode_add(bc, OP_TO_LONG, ""); // Приводим значение к long
             if (n->type == TYPE_BOOL) bytecode_add(bc, OP_TO_BOOL, ""); // Приводим значение к bool
@@ -106,7 +124,7 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
 
         case NODE_ASSIGN: { // Обрабатываем узел присваивания
             const AssignNode* n = (const AssignNode*)node; // Получаем данные узла присваивания
-            if (gen_node(bc, n->value) != 0) return -1; // Генерируем новое значение или прерываемся при ошибке
+            if (gen_node(bc, n->value, loop) != 0) return -1; // Генерируем новое значение или прерываемся при ошибке
             bytecode_add(bc, OP_STORE, n->name); // Сохраняем значение в указанную переменную
             return 0; // Сообщаем об успешной генерации
         } // Завершаем ветку присваивания
@@ -114,18 +132,18 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
         case NODE_BLOCK: { // Обрабатываем узел блока операторов
             const BlockNode* n = (const BlockNode*)node; // Получаем данные блока операторов
             for (int i = 0; i < n->count; i++) { // Перебираем все операторы блока
-                if (gen_node(bc, n->statements[i]) != 0) return -1; // Генерируем оператор или прерываемся при ошибке
+                if (gen_node(bc, n->statements[i], loop) != 0) return -1; // Генерируем оператор или прерываемся при ошибке
             } // Завершаем перебор операторов блока
             return 0; // Сообщаем об успешной генерации блока
         } // Завершаем ветку блока
 
         case NODE_IF: { // Обрабатываем узел условного оператора
             const IfNode* n = (const IfNode*)node; // Получаем данные условного узла
-            if (gen_node(bc, n->condition) != 0) return -1; // Генерируем вычисление условия
+            if (gen_node(bc, n->condition, loop) != 0) return -1; // Генерируем вычисление условия
 
             int false_jump = bc->count; // Запоминаем место перехода при ложном условии
             bytecode_add(bc, OP_JUMP_IF_FALSE, "0"); // Добавляем временный условный переход
-            if (gen_node(bc, n->then_branch) != 0) return -1; // Генерируем ветку при истинном условии
+            if (gen_node(bc, n->then_branch, loop) != 0) return -1; // Генерируем ветку при истинном условии
 
             if (n->else_branch) { // Есть ветка else
                 int end_jump = bc->count; // Запоминаем место перехода после ветки then
@@ -134,7 +152,7 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
                     fprintf(stderr, "error: could not patch if branch\n"); // Сообщаем об ошибке исправления перехода
                     return -1; // Прерываем генерацию
                 } // Завершаем проверку исправления перехода ветки if
-                if (gen_node(bc, n->else_branch) != 0) return -1; // Генерируем ветку else
+                if (gen_node(bc, n->else_branch, loop) != 0) return -1; // Генерируем ветку else
                 if (!bytecode_patch_jump(bc, end_jump, bc->count)) {
                     fprintf(stderr, "error: could not patch else branch\n"); // Сообщаем об ошибке исправления перехода else
                     return -1; // Прерываем генерацию
@@ -145,11 +163,71 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
             } // Завершаем ветку исправления перехода без else
             return 0; // Сообщаем об успешной генерации условного узла
         } // Завершаем ветку обработки if
+
+        case NODE_WHILE: { // Генерирует цикл с проверкой условия перед итерацией.
+            const WhileNode* n = (const WhileNode*)node; // Получает условие и тело цикла.
+            int loop_start = bc->count; // Запоминает адрес повторной проверки условия.
+            if (gen_node(bc, n->condition, loop) != 0) return -1; // Вычисляет условие на каждой итерации.
+
+            int false_jump = bc->count; // Запоминает переход для выхода при ложном условии.
+            bytecode_add(bc, OP_JUMP_IF_FALSE, "0"); // Временно оставляет адрес выхода незаполненным.
+
+            LoopContext current = {loop_start, NULL, 0, 0}; // Устанавливает контекст переходов этого цикла.
+            if (gen_node(bc, n->body, &current) != 0) { // Генерирует тело с контекстом текущего цикла.
+                free(current.break_jumps); // Освобождает список переходов при ошибке.
+                return -1; // Прерывает генерацию.
+            } // Завершает генерацию тела.
+
+            bytecode_add(bc, OP_JUMP, "0"); // Добавляет обратный переход для следующей итерации.
+            if (!bytecode_patch_jump(bc, bc->count - 1, loop_start)) { // Устанавливает адрес проверки условия.
+                fprintf(stderr, "error: could not patch while loop\n"); // Сообщает об ошибке адреса цикла.
+                free(current.break_jumps); // Освобождает список переходов.
+                return -1; // Прерывает генерацию.
+            } // Завершает исправление обратного перехода.
+
+            int loop_end = bc->count; // Запоминает первую инструкцию после цикла.
+            if (!bytecode_patch_jump(bc, false_jump, loop_end)) { // Направляет ложное условие за цикл.
+                fprintf(stderr, "error: could not patch while condition\n"); // Сообщает об ошибке условия цикла.
+                free(current.break_jumps); // Освобождает список переходов.
+                return -1; // Прерывает генерацию.
+            } // Завершает исправление условного перехода.
+            for (int i = 0; i < current.break_count; i++) { // Исправляет все break текущего цикла.
+                if (!bytecode_patch_jump(bc, current.break_jumps[i], loop_end)) { // Направляет break за цикл.
+                    fprintf(stderr, "error: could not patch break\n"); // Сообщает об ошибке адреса break.
+                    free(current.break_jumps); // Освобождает список переходов.
+                    return -1; // Прерывает генерацию.
+                } // Завершает исправление одного break.
+            } // Завершает исправление всех переходов break.
+            free(current.break_jumps); // Освобождает список после исправления адресов.
+            return 0; // Сообщает об успешной генерации цикла.
+        } // Завершает обработку while.
+
+        case NODE_BREAK: { // Генерирует выход из ближайшего цикла.
+            if (!loop) { // Защищает генератор от некорректного AST.
+                fprintf(stderr, "error: break outside loop\n"); // Сообщает об отсутствии цикла.
+                return -1; // Прерывает генерацию.
+            } // Завершает проверку контекста цикла.
+            int jump = bc->count; // Запоминает индекс будущего перехода.
+            bytecode_add(bc, OP_JUMP, "0"); // Создаёт переход, адрес которого задаст конец цикла.
+            loop_add_break(loop, jump); // Сохраняет переход в ближайшем цикле.
+            return 0; // Сообщает об успешной генерации.
+        } // Завершает обработку break.
+
+        case NODE_CONTINUE: { // Генерирует переход к проверке условия ближайшего цикла.
+            if (!loop) { // Защищает генератор от некорректного AST.
+                fprintf(stderr, "error: continue outside loop\n"); // Сообщает об отсутствии цикла.
+                return -1; // Прерывает генерацию.
+            } // Завершает проверку контекста цикла.
+            char target[32]; // Резервирует текстовый буфер адреса проверки.
+            snprintf(target, sizeof(target), "%d", loop->continue_target); // Направляет переход на повторную проверку условия.
+            bytecode_add(bc, OP_JUMP, target); // Возвращает управление на проверку условия.
+            return 0; // Сообщает об успешной генерации.
+        } // Завершает обработку continue.
         
         // ----- Узел-вывод (print) -----
         case NODE_PRINT: { // Print | Print
             const PrintNode* n = (const PrintNode*)node; // Приводим к PrintNode | Cast to PrintNode
-            if (gen_node(bc, n->value) != 0) return -1; // Генерируем выражение | Generate expression
+            if (gen_node(bc, n->value, loop) != 0) return -1; // Генерируем выражение | Generate expression
             
             bytecode_add(bc, OP_PRINT, ""); // Выводит верхнее значение стека любого поддерживаемого типа
             if (n->newline) {
@@ -161,8 +239,8 @@ static int gen_node(Bytecode* bc, const ASTNode* node) { // Генерация �
         // ----- Узел-бинарная операция -----
         case NODE_BINARY_OP: { // Операция | Operation
             const BinaryOpNode* n = (const BinaryOpNode*)node; // Приводим к BinaryOpNode | Cast to BinaryOpNode
-            if (gen_node(bc, n->left) != 0) return -1; // Генерируем левый операнд | Generate left operand
-            if (gen_node(bc, n->right) != 0) return -1; // Генерируем правый операнд | Generate right operand
+            if (gen_node(bc, n->left, loop) != 0) return -1; // Генерируем левый операнд | Generate left operand
+            if (gen_node(bc, n->right, loop) != 0) return -1; // Генерируем правый операнд | Generate right operand
             
             OpCode op; // Код операции | Operation code
             if (strcmp(n->op, "+") == 0)       op = OP_ADD; // Сложение | Addition
@@ -194,7 +272,7 @@ Bytecode* codegen_generate(BlockNode* block) { // Генерация байт-к
     Bytecode* bc = bytecode_create(); // Создаём пустой байт-код | Create empty bytecode
     
     for (int i = 0; i < block->count; i++) { // Проходим по всем операторам | Loop over all statements
-        if (gen_node(bc, block->statements[i]) != 0) { // Генерируем байт-код для оператора | Generate bytecode for statement
+        if (gen_node(bc, block->statements[i], NULL) != 0) { // Генерируем байт-код для оператора | Generate bytecode for statement
             bytecode_free(bc); // Если ошибка — освобождаем память | If error — free memory
             return NULL; // Возвращаем NULL | Return NULL
         } // Завершаем ветку ошибки генерации оператора

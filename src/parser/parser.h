@@ -26,6 +26,7 @@ typedef struct { // Структура парсера | Parser struct
     int count; // Количество токенов | Token count
     int pos; // Текущая позиция в массиве | Current position in array
     int had_error; // 1, если парсер уже сообщил об ошибке | 1 if parser already reported an error
+    int loop_depth; // Глубина вложенности циклов для проверки break и continue
 } Parser; // Конец структуры Parser | End of Parser struct
 
 // ------------------------------------------------------------

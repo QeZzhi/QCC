@@ -165,6 +165,26 @@ ASTNode* ast_if_create(ASTNode* condition, ASTNode* then_branch, ASTNode* else_b
     return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
 } // Завершает создание узла условия.
 
+ASTNode* ast_while_create(ASTNode* condition, ASTNode* body) { // Создаёт узел цикла while.
+    WhileNode* node = xmalloc(sizeof(WhileNode)); // Выделяет память для условия и тела цикла.
+    node->base.type = NODE_WHILE; // Помечает узел как цикл.
+    node->condition = condition; // Сохраняет выражение условия цикла.
+    node->body = body; // Сохраняет блок тела цикла.
+    return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
+} // Завершает создание узла цикла.
+
+ASTNode* ast_break_create(void) { // Создаёт узел break.
+    ASTNode* node = xmalloc(sizeof(ASTNode)); // Выделяет память для листового узла управления циклом.
+    node->type = NODE_BREAK; // Помечает узел как выход из цикла.
+    return node; // Возвращает готовый узел.
+} // Завершает создание узла break.
+
+ASTNode* ast_continue_create(void) { // Создаёт узел continue.
+    ASTNode* node = xmalloc(sizeof(ASTNode)); // Выделяет память для листового узла управления циклом.
+    node->type = NODE_CONTINUE; // Помечает узел как переход к следующей итерации.
+    return node; // Возвращает готовый узел.
+} // Завершает создание узла continue.
+
 // ------------------------------------------------------------
 // ast_block_create — создать пустой блок операторов
 // Выход: указатель на созданный BlockNode
@@ -250,6 +270,13 @@ void ast_free(ASTNode* node) { // Освобождает узел AST и все 
             ast_free(n->else_branch); // Освобождает else-блок или вложенный if; NULL безопасен.
             break; // Завершает обработку условного узла.
         } // Завершает отдельную ветку NODE_IF.
+
+        case NODE_WHILE: { // Обрабатывает условие и тело цикла.
+            WhileNode* n = (WhileNode*)node; // Приводит общий указатель к структуре цикла.
+            ast_free(n->condition); // Освобождает выражение условия.
+            ast_free(n->body); // Освобождает тело цикла.
+            break; // Завершает обработку узла цикла.
+        } // Завершает отдельную ветку NODE_WHILE.
         
         case NODE_BLOCK: { // Обрабатывает список операторов, принадлежащих блоку.
             BlockNode* n = (BlockNode*)node; // Приводит общий указатель к структуре блока.

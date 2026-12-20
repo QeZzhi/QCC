@@ -182,6 +182,8 @@ static TokenType keyword_type(const char* text) { // Определяет тип
     if (strcmp(text, "if") == 0)    return TOK_IF; // распознаёт условный оператор
     if (strcmp(text, "else") == 0)  return TOK_ELSE; // распознаёт ветку альтернативы
     if (strcmp(text, "while") == 0) return TOK_WHILE; // распознаёт цикл с условием
+    if (strcmp(text, "break") == 0) return TOK_BREAK; // распознаёт выход из цикла
+    if (strcmp(text, "continue") == 0) return TOK_CONTINUE; // распознаёт переход к следующей итерации
     return TOK_IDENT; // Считает прочий текст идентификатором
 } // Конец функции определения ключевого слова
 

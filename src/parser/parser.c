@@ -19,6 +19,7 @@ Parser* parser_create(Token* tokens, int count) { // Создаёт экземп
     p->count = count; // Запоминает число доступных токенов
     p->pos = 0; // Устанавливает начальную позицию анализа
     p->had_error = 0; // Сбрасывает флаг обнаруженной ошибки
+    p->loop_depth = 0; // Начинает разбор вне циклов
     return p; // Возвращает созданный парсер
 } // Завершает создание экземпляра парсера
 
@@ -244,9 +245,47 @@ static ASTNode* parse_if_statement(Parser* p) { // Разбирает услов
     return ast_if_create(condition, (ASTNode*)then_branch, else_branch); // Создаёт узел условного оператора
 } // Завершает разбор условного оператора
 
+static ASTNode* parse_while_statement(Parser* p) { // Разбирает цикл с предусловием
+    if (!expect(p, TOK_LPAREN, NULL)) return NULL; // Требует открывающую скобку условия
+    ASTNode* condition = parse_expression(p); // Разбирает условие тем же способом, что и if
+    if (!condition) return NULL; // Прерывает разбор при ошибке условия
+    if (!expect(p, TOK_RPAREN, NULL)) { // Требует закрывающую скобку условия
+        ast_free(condition); // Освобождает условие при ошибке
+        return NULL; // Передаёт признак ошибки
+    } // Завершает проверку закрывающей скобки
+
+    p->loop_depth++; // Разрешает break и continue внутри тела, включая вложенные блоки
+    BlockNode* body = parse_block(p); // Требует блочное тело цикла
+    p->loop_depth--; // Восстанавливает контекст независимо от успеха разбора тела
+    if (!body) { // Проверяет сбой тела
+        ast_free(condition); // Освобождает уже разобранное условие
+        return NULL; // Передаёт признак ошибки
+    } // Завершает обработку ошибки тела
+    return ast_while_create(condition, (ASTNode*)body); // Создаёт узел цикла с условием и телом
+} // Завершает разбор цикла while
+
 // === ОБНОВЛЕНО: print теперь требует скобки () ===
 static ASTNode* parse_statement(Parser* p) { // Разбирает один оператор
     if (match(p, TOK_IF)) return parse_if_statement(p); // Перенаправляет разбор условия
+    if (match(p, TOK_WHILE)) return parse_while_statement(p); // Перенаправляет разбор цикла
+
+    if (match(p, TOK_BREAK)) { // Распознаёт выход из цикла
+        if (p->loop_depth == 0) { // Запрещает break вне тела цикла
+            parser_error(p, previous(p).line, "'break' is only valid inside a loop"); // Сообщает о неверном контексте
+            return NULL; // Прерывает разбор оператора
+        } // Завершает проверку контекста
+        if (!expect(p, TOK_SEMICOLON, NULL)) return NULL; // Требует точку с запятой
+        return ast_break_create(); // Создаёт узел выхода из цикла
+    } // Завершает обработку break
+
+    if (match(p, TOK_CONTINUE)) { // Распознаёт переход к следующей итерации
+        if (p->loop_depth == 0) { // Запрещает continue вне тела цикла
+            parser_error(p, previous(p).line, "'continue' is only valid inside a loop"); // Сообщает о неверном контексте
+            return NULL; // Прерывает разбор оператора
+        } // Завершает проверку контекста
+        if (!expect(p, TOK_SEMICOLON, NULL)) return NULL; // Требует точку с запятой
+        return ast_continue_create(); // Создаёт узел продолжения цикла
+    } // Завершает обработку continue
 
     if (match(p, TOK_RETURN)) { // Распознаёт оператор возврата
         int sign = match(p, TOK_MINUS) ? -1 : 1; // Учитывает необязательный знак кода

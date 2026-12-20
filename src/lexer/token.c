@@ -57,6 +57,8 @@ const char* token_type_name(TokenType type) { // Имя типа токена | 
         case TOK_IF:        return "'if'";           // Ключевое слово if | if keyword
         case TOK_ELSE:      return "'else'";         // Ключевое слово else | else keyword
         case TOK_WHILE:     return "'while'";        // Ключевое слово while | while keyword
+        case TOK_BREAK:     return "'break'";        // Выход из цикла
+        case TOK_CONTINUE:  return "'continue'";     // Переход к следующей итерации
         case TOK_LBRACE:    return "'{'";            // Левая фигурная | Left brace
         case TOK_RBRACE:    return "'}'";            // Правая фигурная | Right brace
         case TOK_SEMICOLON: return "';'";            // Точка с запятой | Semicolon
