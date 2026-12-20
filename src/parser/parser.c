@@ -20,10 +20,17 @@ Parser* parser_create(Token* tokens, int count) { // Создаёт экземп
     p->pos = 0; // Устанавливает начальную позицию анализа
     p->had_error = 0; // Сбрасывает флаг обнаруженной ошибки
     p->loop_depth = 0; // Начинает разбор вне циклов
+    p->symbols = NULL; // Таблица типов переменных пока пуста
+    p->symbol_count = 0; // Нет объявленных переменных
+    p->symbol_capacity = 0; // Массив символов выделится при первом объявлении
     return p; // Возвращает созданный парсер
 } // Завершает создание экземпляра парсера
 
-void parser_destroy(Parser* p) { free(p); } // Освобождает память парсера
+void parser_destroy(Parser* p) { // Освобождает состояние парсера и его таблицу символов
+    for (int i = 0; i < p->symbol_count; i++) free(p->symbols[i].name); // Освобождает скопированные имена переменных
+    free(p->symbols); // Освобождает массив символов
+    free(p); // Освобождает сам парсер
+} // Завершает освобождение парсера
 
 static Token peek(const Parser* p) { // Просматривает текущий токен
     if (p->pos >= p->count) return p->toks[p->count - 1]; // Возвращает последний токен за концом потока
@@ -80,6 +87,114 @@ static ASTNode* parse_expression(Parser* p); // Предварительно о�
 static ASTNode* parse_term(Parser* p); // Предварительно объявляет разбор слагаемых
 static ASTNode* parse_factor(Parser* p); // Предварительно объявляет разбор множителей
 static ASTNode* parse_primary(Parser* p); // Предварительно объявляет разбор атомарных элементов
+static ASTNode* parse_statement(Parser* p); // Предварительно объявляет разбор операторов
+
+static const char* value_type_name(ValueType type) { // Возвращает имя типа для диагностики.
+    switch (type) {
+        case TYPE_UNKNOWN: return "unknown";
+        case TYPE_INT: return "int";
+        case TYPE_STRING: return "string";
+        case TYPE_CHAR: return "char";
+        case TYPE_SHORT: return "short";
+        case TYPE_FLOAT: return "float";
+        case TYPE_LONG: return "long";
+        case TYPE_BOOL: return "bool";
+        case TYPE_DOUBLE: return "double";
+    }
+    return "unknown";
+} // Завершает получение имени типа.
+
+static ValueType lookup_symbol_type(const Parser* p, const char* name) { // Ищет ранее объявленный тип переменной.
+    for (int i = p->symbol_count - 1; i >= 0; i--) { // Ищет с конца, чтобы учитывать повторное объявление.
+        if (strcmp(p->symbols[i].name, name) == 0) return p->symbols[i].type; // Возвращает тип найденной переменной.
+    }
+    return TYPE_UNKNOWN; // Тип неизвестен, если объявления ещё не было.
+} // Завершает поиск типа переменной.
+
+static void register_symbol(Parser* p, const char* name, ValueType type) { // Запоминает тип успешно разобранного объявления.
+    for (int i = p->symbol_count - 1; i >= 0; i--) { // Сначала проверяет повторное объявление того же имени.
+        if (strcmp(p->symbols[i].name, name) == 0) { // Обновляет тип в соответствии с поведением STORE в VM.
+            p->symbols[i].type = type; // Сохраняет актуальный тип имени.
+            return; // Не создаёт дубликат в таблице.
+        }
+    }
+    if (p->symbol_count == p->symbol_capacity) { // Проверяет, нужно ли увеличить массив.
+        p->symbol_capacity = p->symbol_capacity ? p->symbol_capacity * 2 : 8; // Удваивает массив или выделяет первую ёмкость.
+        p->symbols = xrealloc(p->symbols,
+                              sizeof(ParserSymbol) * (size_t)p->symbol_capacity); // Расширяет хранилище символов.
+    }
+    p->symbols[p->symbol_count].name = xstrdup(name); // Копирует имя на срок жизни парсера.
+    p->symbols[p->symbol_count].type = type; // Сохраняет тип переменной.
+    p->symbol_count++; // Учитывает новый символ.
+} // Завершает регистрацию объявления.
+
+static int is_numeric_type(ValueType type) { // Проверяет типы, которые VM считает числовыми.
+    return type == TYPE_INT || type == TYPE_SHORT || type == TYPE_FLOAT ||
+           type == TYPE_LONG || type == TYPE_BOOL || type == TYPE_DOUBLE ||
+           type == TYPE_CHAR;
+} // Завершает проверку числового типа.
+
+static ValueType promote_numeric_types(ValueType left, ValueType right) { // Выбирает тип результата арифметики VM.
+    if (!is_numeric_type(left) || !is_numeric_type(right)) return TYPE_UNKNOWN; // Отклоняет нечисловые операнды.
+    if (left == TYPE_DOUBLE || right == TYPE_DOUBLE) return TYPE_DOUBLE; // Double имеет наивысший приоритет.
+    if (left == TYPE_FLOAT || right == TYPE_FLOAT) return TYPE_FLOAT; // Затем следует float.
+    if (left == TYPE_LONG || right == TYPE_LONG) return TYPE_LONG; // Затем следует 64-битное целое.
+    if (left == TYPE_INT || right == TYPE_INT || left == TYPE_SHORT || right == TYPE_SHORT) return TYPE_INT; // Bool/char арифметика VM становится int.
+    return TYPE_INT; // Арифметика двух bool/char также возвращает int.
+} // Завершает определение типа результата арифметики.
+
+static ValueType expression_type(const Parser* p, const ASTNode* expression) { // Выводит тип узла AST для проверки инициализатора.
+    if (!expression) return TYPE_UNKNOWN; // Защищает проверку от отсутствующего выражения.
+    switch (expression->type) {
+        case NODE_NUMBER: return TYPE_INT;
+        case NODE_FLOAT: return TYPE_FLOAT;
+        case NODE_LONG: return TYPE_LONG;
+        case NODE_BOOL: return TYPE_BOOL;
+        case NODE_DOUBLE: return TYPE_DOUBLE;
+        case NODE_STRING: return TYPE_STRING;
+        case NODE_CHAR: return TYPE_CHAR;
+        case NODE_VAR: return lookup_symbol_type(p, ((const VarNode*)expression)->name);
+        case NODE_BINARY_OP: {
+            const BinaryOpNode* binary = (const BinaryOpNode*)expression;
+            if (strcmp(binary->op, "==") == 0 || strcmp(binary->op, ">") == 0 ||
+                strcmp(binary->op, "<") == 0) return TYPE_BOOL;
+            return promote_numeric_types(expression_type(p, binary->left),
+                                         expression_type(p, binary->right));
+        }
+        default: return TYPE_UNKNOWN;
+    }
+} // Завершает вывод типа выражения.
+
+static int can_initialize(ValueType target, ValueType source) { // Разрешает только реализованные типовые преобразования.
+    if (target == source) return 1; // Точное совпадение не требует преобразования.
+    if (source == TYPE_UNKNOWN) return 0; // Неизвестный тип нельзя считать безопасно совместимым.
+    if ((target == TYPE_INT || target == TYPE_SHORT) &&
+        (source == TYPE_INT || source == TYPE_SHORT)) return 1; // Оба типа хранятся как VM int.
+    if (target == TYPE_FLOAT || target == TYPE_DOUBLE) return is_numeric_type(source); // Codegen/VM поддерживают числовое преобразование.
+    if (target == TYPE_LONG) { // OP_TO_LONG поддерживает все типы, кроме double.
+        return source == TYPE_INT || source == TYPE_SHORT || source == TYPE_FLOAT ||
+               source == TYPE_LONG || source == TYPE_BOOL || source == TYPE_CHAR;
+    }
+    if (target == TYPE_BOOL) return is_numeric_type(source); // OP_TO_BOOL проверяет, что значение равно 0 или 1.
+    return 0; // Строки и символы не преобразуются из других типов.
+} // Завершает проверку совместимости типов.
+
+static ASTNode* finish_variable_declaration(Parser* p, Token name, ValueType declared_type,
+                                            ASTNode* value) { // Проверяет тип и регистрирует объявление.
+    ValueType source_type = expression_type(p, value); // Определяет статический тип значения.
+    ValueType variable_type = declared_type == TYPE_UNKNOWN ? source_type : declared_type; // Для let выводит тип из инициализатора.
+    if (declared_type != TYPE_UNKNOWN && !can_initialize(declared_type, source_type)) { // Проверяет явное объявление.
+        char message[128]; // Резервирует текст диагностики.
+        snprintf(message, sizeof(message), "cannot initialize %s with %s",
+                 value_type_name(declared_type), value_type_name(source_type)); // Указывает оба несовместимых типа.
+        parser_error(p, name.line, message); // Сообщает пользователю об ошибке компиляции.
+        ast_free(value); // Освобождает выражение, которое не попадёт в AST.
+        return NULL; // Не допускает генерацию байткода для неверного объявления.
+    }
+
+    register_symbol(p, name.value, variable_type); // Делает тип доступным для последующих инициализаторов.
+    return ast_let_create(name.value, declared_type, value); // Создаёт AST-узел объявления.
+} // Завершает проверку объявления.
 
 static ASTNode* parse_binary_right(Parser* p, ASTNode* left, ASTNode* (*operand)(Parser*)) { // Собирает бинарную операцию
     char* op = advance(p).value; // Получает текст бинарного оператора
@@ -191,8 +306,6 @@ static ASTNode* parse_primary(Parser* p) { // Разбирает атомарн�
     parser_error(p, peek(p).line, message); // Сообщает об ошибке на её строке
     return NULL; // Прерывает разбор выражения
 } // Завершает текущую конструкцию или блок
-
-static ASTNode* parse_statement(Parser* p); // Предварительно объявляет разбор операторов
 
 static BlockNode* parse_block(Parser* p) { // Разбирает блок операторов
     if (!expect(p, TOK_LBRACE, NULL)) return NULL; // Требует открывающую фигурную скобку
@@ -316,7 +429,7 @@ static ASTNode* parse_statement(Parser* p) { // Разбирает один оп
             ast_free(value); // Освобождает начальное значение
             return NULL; // Передаёт признак ошибки
         } // Завершает текущую конструкцию или блок
-        return ast_let_create(name.value, TYPE_UNKNOWN, value); // Создаёт объявление неизвестного типа
+        return finish_variable_declaration(p, name, TYPE_UNKNOWN, value); // Выводит тип и сохраняет объявление.
     } // Завершает текущую конструкцию или блок
 
     if (match(p, TOK_INT)) { // Распознаёт объявление целого типа
@@ -330,7 +443,7 @@ static ASTNode* parse_statement(Parser* p) { // Разбирает один оп
             ast_free(value); // Освобождает начальное значение
             return NULL; // Передаёт признак ошибки
         } // Завершает текущую конструкцию или блок
-        return ast_let_create(name.value, TYPE_INT, value); // Создаёт объявление типа int
+        return finish_variable_declaration(p, name, TYPE_INT, value); // Проверяет тип инициализатора int.
     } // Завершает текущую конструкцию или блок
 
     if (match(p, TOK_SHORT)) { // Распознаёт объявление типа short
@@ -344,7 +457,7 @@ static ASTNode* parse_statement(Parser* p) { // Разбирает один оп
             ast_free(value); // Освобождает начальное значение
             return NULL; // Передаёт признак ошибки
         } // Завершает текущую конструкцию или блок
-        return ast_let_create(name.value, TYPE_SHORT, value); // Создаёт объявление типа short
+        return finish_variable_declaration(p, name, TYPE_SHORT, value); // Проверяет тип инициализатора short.
     } // Завершает текущую конструкцию или блок
 
     if (match(p, TOK_FLOAT)) { // Распознаёт объявление типа float
@@ -358,7 +471,7 @@ static ASTNode* parse_statement(Parser* p) { // Разбирает один оп
             ast_free(value); // Освобождает начальное значение
             return NULL; // Передаёт признак ошибки
         } // Завершает текущую конструкцию или блок
-        return ast_let_create(name.value, TYPE_FLOAT, value); // Создаёт объявление типа float
+        return finish_variable_declaration(p, name, TYPE_FLOAT, value); // Проверяет тип инициализатора float.
     } // Завершает текущую конструкцию или блок
 
     if (match(p, TOK_LONG)) { // Распознаёт объявление типа long
@@ -372,7 +485,7 @@ static ASTNode* parse_statement(Parser* p) { // Разбирает один оп
             ast_free(value); // Освобождает начальное значение
             return NULL; // Передаёт признак ошибки
         } // Завершает текущую конструкцию или блок
-        return ast_let_create(name.value, TYPE_LONG, value); // Создаёт объявление типа long
+        return finish_variable_declaration(p, name, TYPE_LONG, value); // Проверяет тип инициализатора long.
     } // Завершает текущую конструкцию или блок
 
     if (match(p, TOK_BOOL)) { // Распознаёт объявление логической переменной
@@ -386,7 +499,7 @@ static ASTNode* parse_statement(Parser* p) { // Разбирает один оп
             ast_free(value); // Освобождает начальное значение
             return NULL; // Передаёт признак ошибки
         } // Завершает текущую конструкцию или блок
-        return ast_let_create(name.value, TYPE_BOOL, value); // Создаёт объявление типа bool
+        return finish_variable_declaration(p, name, TYPE_BOOL, value); // Проверяет тип инициализатора bool.
     } // Завершает текущую конструкцию или блок
 
     if (match(p, TOK_DOUBLE)) { // Распознаёт объявление вещественной переменной
@@ -400,7 +513,7 @@ static ASTNode* parse_statement(Parser* p) { // Разбирает один оп
             ast_free(value); // Освобождает начальное значение
             return NULL; // Передаёт признак ошибки
         } // Завершает текущую конструкцию или блок
-        return ast_let_create(name.value, TYPE_DOUBLE, value); // Создаёт объявление типа double
+        return finish_variable_declaration(p, name, TYPE_DOUBLE, value); // Проверяет тип инициализатора double.
     } // Завершает текущую конструкцию или блок
 
     if (match(p, TOK_STRING_TYPE)) { // Распознаёт объявление строковой переменной
@@ -414,7 +527,7 @@ static ASTNode* parse_statement(Parser* p) { // Разбирает один оп
             ast_free(value); // Освобождает начальное значение
             return NULL; // Передаёт признак ошибки
         } // Завершает проверку конца объявления
-        return ast_let_create(name.value, TYPE_STRING, value); // Создаёт объявление типа string
+        return finish_variable_declaration(p, name, TYPE_STRING, value); // Проверяет тип инициализатора string.
     } // Завершает разбор объявления string
 
     if (match(p, TOK_CHAR_TYPE)) { // Распознаёт объявление символьной переменной
@@ -428,7 +541,7 @@ static ASTNode* parse_statement(Parser* p) { // Разбирает один оп
             ast_free(value); // Освобождает начальное значение
             return NULL; // Передаёт признак ошибки
         } // Завершает проверку конца объявления
-        return ast_let_create(name.value, TYPE_CHAR, value); // Создаёт объявление типа char
+        return finish_variable_declaration(p, name, TYPE_CHAR, value); // Проверяет тип инициализатора char.
     } // Завершает разбор объявления char
 
     if (check(p, TOK_PRINT) || check(p, TOK_PRINTLN)) { // Распознаёт оператор вывода
