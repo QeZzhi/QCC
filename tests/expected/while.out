@@ -1,0 +1,26 @@
+   0  PUSH  0
+   1  STORE i
+   2  LOAD  i
+   3  PUSH  4
+   4  LT   
+   5  JUMP_IF_FALSE 24
+   6  LOAD  i
+   7  PUSH  1
+   8  ADD  
+   9  STORE i
+  10  LOAD  i
+  11  PUSH  2
+  12  EQ   
+  13  JUMP_IF_FALSE 15
+  14  JUMP  2
+  15  LOAD  i
+  16  PUSH  4
+  17  EQ   
+  18  JUMP_IF_FALSE 20
+  19  JUMP  24
+  20  LOAD  i
+  21  PRINT
+  22  NEWLINE
+  23  JUMP  2
+  24  PUSH  0
+  25  RET  

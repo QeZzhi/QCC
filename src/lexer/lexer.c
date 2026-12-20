@@ -55,8 +55,15 @@ static int is_at_end(const Lexer* l) { return l->pos >= l->len; } // Прове�
 static void skip_whitespace(Lexer* l) { // Пропускает пробельные символы
     while (!is_at_end(l)) { // Проверяет символы до конца исходника
         char c = peek(l); // Читает очередной символ
-        if (c != ' ' && c != '\t' && c != '\n' && c != '\r') break; // Останавливается на значимом символе
-        advance(l); // Потребляет пробел или перевод строки
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r') { // Пропускает пробельные символы
+            advance(l); // Потребляет пробел или перевод строки
+            continue; // Проверяет следующий символ
+        } // Завершает обработку пробела
+        if (c == '/' && l->pos + 1 < l->len && l->src[l->pos + 1] == '/') { // Распознаёт однострочный комментарий
+            while (!is_at_end(l) && peek(l) != '\n') advance(l); // Пропускает текст до конца строки
+            continue; // Продолжает обработку пробелов после комментария
+        } // Завершает обработку однострочного комментария
+        break; // Останавливается на значимом символе
     } // Конец цикла пропуска пробелов
 } // Конец функции пропуска пробелов
 
@@ -175,6 +182,8 @@ static TokenType keyword_type(const char* text) { // Определяет тип
     if (strcmp(text, "if") == 0)    return TOK_IF; // распознаёт условный оператор
     if (strcmp(text, "else") == 0)  return TOK_ELSE; // распознаёт ветку альтернативы
     if (strcmp(text, "while") == 0) return TOK_WHILE; // распознаёт цикл с условием
+    if (strcmp(text, "break") == 0) return TOK_BREAK; // распознаёт выход из цикла
+    if (strcmp(text, "continue") == 0) return TOK_CONTINUE; // распознаёт переход к следующей итерации
     return TOK_IDENT; // Считает прочий текст идентификатором
 } // Конец функции определения ключевого слова
 
@@ -226,8 +235,46 @@ Token* lexer_tokenize(Lexer* l, int* out_count) { // Разбирает исхо
                     tokens[count++] = make_token(TOK_ASSIGN, "=", line); // Создаёт токен присваивания
                 } // Конец веток знака равенства
                 break; // Завершает ветку знака равенства
-            case '>': tokens[count++] = make_token(TOK_GREATER, ">", line); break; // Создаёт токен больше
-            case '<': tokens[count++] = make_token(TOK_LESS, "<", line); break; // Создаёт токен меньше
+            case '!': // Разбирает логическое отрицание и неравенство.
+                if (!is_at_end(l) && peek(l) == '=') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_NOT_EQUAL, "!=", line);
+                } else {
+                    tokens[count++] = make_token(TOK_NOT, "!", line);
+                }
+                break;
+            case '>': // Разбирает больше и больше или равно.
+                if (!is_at_end(l) && peek(l) == '=') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_GREATER_EQUAL, ">=", line);
+                } else {
+                    tokens[count++] = make_token(TOK_GREATER, ">", line);
+                }
+                break;
+            case '<': // Разбирает меньше и меньше или равно.
+                if (!is_at_end(l) && peek(l) == '=') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_LESS_EQUAL, "<=", line);
+                } else {
+                    tokens[count++] = make_token(TOK_LESS, "<", line);
+                }
+                break;
+            case '&': // Поддерживает только логическое И из двух амперсандов.
+                if (!is_at_end(l) && peek(l) == '&') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_AND, "&&", line);
+                } else {
+                    lexer_error_unexpected(l, c);
+                }
+                break;
+            case '|': // Поддерживает только логическое ИЛИ из двух вертикальных черт.
+                if (!is_at_end(l) && peek(l) == '|') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_OR, "||", line);
+                } else {
+                    lexer_error_unexpected(l, c);
+                }
+                break;
             case '+': // Разбирает знак сложения
                 if (!is_at_end(l) && peek(l) == '=') { // Проверяет присваивание сложением
                     advance(l); // Потребляет знак равенства

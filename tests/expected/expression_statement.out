@@ -1,0 +1,18 @@
+   0  PUSH  0
+   1  STORE i
+   2  LOAD  i
+   3  PUSH  1000
+   4  LT   
+   5  JUMP_IF_FALSE 13
+   6  PUSH  42
+   7  POP  
+   8  LOAD  i
+   9  PUSH  1
+  10  ADD  
+  11  STORE i
+  12  JUMP  2
+  13  LOAD  i
+  14  PRINT
+  15  NEWLINE
+  16  PUSH  0
+  17  RET  
