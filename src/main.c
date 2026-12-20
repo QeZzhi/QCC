@@ -56,6 +56,11 @@ static char* read_file(const char* path) { // Чтение файла | Read fil
 
     char* buffer = xmalloc((size_t)size + 1); // Выделяем память под файл + '\0' | Allocate memory for file + '\0'
     size_t read = fread(buffer, 1, (size_t)size, file); // Читаем файл | Read file
+    if (read != (size_t)size) { // Проверяем, что файл прочитан целиком
+        free(buffer); // Освобождаем буфер неполного файла
+        fclose(file); // Закрываем файл после ошибки чтения
+        return NULL; // Не передаём компилятору обрезанный исходник
+    } // Завершаем обработку неполного чтения
     buffer[read] = '\0'; // Завершаем строку | Terminate string
 
     fclose(file); // Закрываем файл | Close file
