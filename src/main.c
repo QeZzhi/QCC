@@ -114,7 +114,7 @@ int main(int argc, char** argv) { // Главная функция | Main functi
         const char* final_path = has_qc_extension ? requested_path : out_path; // Выбираем итоговый путь
 
         // Сохраняем байткод в бинарный файл .qc
-        if (bytecode_write_file(bc, final_path)) { // Проверяем успешность записи бинарного файла
+        if (bytecode_write_file(bc, final_path) == 0) { // Проверяем успешность записи бинарного файла
             printf("Compiled successfully: %s -> %s\n", path, final_path); // Сообщаем о успешной компиляции
         } else { // Обрабатываем ошибку записи бинарного файла
             fprintf(stderr, "error: cannot write to file '%s'\n", final_path); // Сообщаем об ошибке записи
