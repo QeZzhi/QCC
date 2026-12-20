@@ -32,6 +32,7 @@ typedef enum { // Тип узла AST | AST node type
     NODE_CHAR, // ASCII-символ в одинарных кавычках.
     NODE_VAR,       // Ссылка на переменную (например, x) | Variable reference
     NODE_BINARY_OP, // Бинарная операция (например, a + b) | Binary operation
+    NODE_UNARY_OP,  // Унарная операция (например, !x или -x)
     NODE_ASSIGN,    // Присваивание (например, x = 5) | Assignment
     NODE_LET,       // Объявление переменной (например, let x = 5) | Let declaration
     NODE_PRINT,     // Оператор вывода (например, print(5)) | Print statement
@@ -127,6 +128,12 @@ typedef struct { // Узел бинарной операции | Binary operatio
     ASTNode* right; // Правый операнд | Right operand
 } BinaryOpNode; // Полный узел бинарного выражения.
 
+typedef struct { // Узел унарной операции.
+    ASTNode base; // Позволяет использовать UnaryOpNode как общий ASTNode.
+    char* op; // Оператор "!" или "u-".
+    ASTNode* operand; // Выражение, к которому применяется оператор.
+} UnaryOpNode; // Полный узел унарного выражения.
+
 // ------------------------------------------------------------
 // AssignNode — узел присваивания (x = ...)
 // ------------------------------------------------------------
@@ -196,6 +203,7 @@ ASTNode* ast_string_create(const char* value); // Создаёт узел стр
 ASTNode* ast_char_create(unsigned char value); // Создаёт узел ASCII-символа.
 ASTNode* ast_var_create(const char* name); // Создаёт ссылку на переменную с копией её имени.
 ASTNode* ast_binary_create(const char* op, ASTNode* left, ASTNode* right); // Создаёт узел операции с левым и правым операндами.
+ASTNode* ast_unary_create(const char* op, ASTNode* operand); // Создаёт узел унарной операции.
 ASTNode* ast_assign_create(const char* name, ASTNode* value); // Создаёт узел присваивания переменной.
 ASTNode* ast_let_create(const char* name, ValueType type, ASTNode* value); // Создаёт узел объявления с типом и инициализатором.
 ASTNode* ast_print_create(ASTNode* value); // Создаёт узел print без переноса строки.

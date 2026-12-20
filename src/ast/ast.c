@@ -113,6 +113,14 @@ ASTNode* ast_binary_create(const char* op, ASTNode* left, ASTNode* right) { // �
     return (ASTNode*)node;                              // Возвращаем как ASTNode* | Return as ASTNode*
 } // Завершает создание узла бинарной операциfи.
 
+ASTNode* ast_unary_create(const char* op, ASTNode* operand) { // Создаёт унарное выражение из оператора и операнда.
+    UnaryOpNode* node = xmalloc(sizeof(UnaryOpNode)); // Выделяет структуру унарной операции.
+    node->base.type = NODE_UNARY_OP; // Помечает AST-узел как унарную операцию.
+    node->op = xstrdup(op); // Копирует оператор на срок жизни AST.
+    node->operand = operand; // Передаёт узлу владение операндом.
+    return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
+} // Завершает создание узла унарной операции.
+
 // ------------------------------------------------------------
 // ast_let_create — создать узел объявления переменной (let)
 // Вход: name — имя переменной, value — выражение для присвоения
@@ -249,6 +257,13 @@ void ast_free(ASTNode* node) { // Освобождает узел AST и все 
             ast_free(n->right); // Рекурсивно освобождает правый операнд и его поддерево.
             break; // Завершает обработку бинарного узла.
         } // Завершает отдельную ветку NODE_BINARY_OP.
+
+        case NODE_UNARY_OP: { // Обрабатывает унарное выражение.
+            UnaryOpNode* n = (UnaryOpNode*)node; // Приводит указатель к структуре унарной операции.
+            free(n->op); // Освобождает копию оператора.
+            ast_free(n->operand); // Рекурсивно освобождает операнд.
+            break; // Завершает обработку унарного узла.
+        } // Завершает отдельную ветку NODE_UNARY_OP.
         
         case NODE_ASSIGN: { // Обрабатывает присваивание переменной.
             AssignNode* n = (AssignNode*)node; // Приводит общий указатель к структуре присваивания.

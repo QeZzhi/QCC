@@ -40,10 +40,17 @@ const char* token_type_name(TokenType type) { // Имя типа токена | 
         case TOK_CHAR_LITERAL: return "character literal"; // Символьный литерал
         case TOK_ASSIGN:    return "'='";            // Присваивание | Assignment
         case TOK_EQUAL_EQUAL: return "'=='";           // Оператор равенства
+        case TOK_NOT_EQUAL: return "'!='";              // Оператор неравенства
         case TOK_GREATER:   return "'>'";              // Оператор больше
+        case TOK_GREATER_EQUAL: return "'>='";          // Оператор больше или равно
         case TOK_LESS:      return "'<'";              // Оператор меньше
+        case TOK_LESS_EQUAL: return "'<='";             // Оператор меньше или равно
+        case TOK_AND:       return "'&&'";              // Логическое И
+        case TOK_OR:        return "'||'";              // Логическое ИЛИ
+        case TOK_NOT:       return "'!'";               // Логическое НЕ
         case TOK_PLUS:      return "'+'";            // Плюс | Plus
         case TOK_MINUS:     return "'-'";            // Минус | Minus
+        case TOK_UMINUS:    return "unary '-'";      // Унарный минус после классификации парсером
         case TOK_STAR:      return "'*'";            // Умножение | Multiply
         case TOK_SLASH:     return "'/'";            // Деление | Divide
         case TOK_PLUS_ASSIGN: return "'+='";           // Присваивание сложением

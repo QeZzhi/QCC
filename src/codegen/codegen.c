@@ -246,6 +246,43 @@ static int gen_node(Bytecode* bc, const ASTNode* node, LoopContext* loop) { // �
         // ----- Узел-бинарная операция -----
         case NODE_BINARY_OP: { // Операция | Operation
             const BinaryOpNode* n = (const BinaryOpNode*)node; // Приводим к BinaryOpNode | Cast to BinaryOpNode
+            if (strcmp(n->op, "&&") == 0 || strcmp(n->op, "||") == 0) { // Логические операторы вычисляют правую часть по необходимости.
+                if (gen_node(bc, n->left, loop) != 0) return -1; // Сначала проверяет левый операнд.
+                int branch = bc->count; // Запоминает переход по значению левого операнда.
+                bytecode_add(bc, OP_JUMP_IF_FALSE, "0"); // Условный переход потребляет значение условия.
+
+                if (strcmp(n->op, "&&") == 0) { // При false для И результат уже известен.
+                    if (gen_node(bc, n->right, loop) != 0) return -1; // Вычисляет правый операнд только при true.
+                    bytecode_add(bc, OP_NOT, ""); // Нормализует правую часть к bool через инверсию.
+                    bytecode_add(bc, OP_NOT, ""); // Восстанавливает truthiness как bool.
+                    int end_jump = bc->count; // Запоминает переход мимо false-ветки.
+                    bytecode_add(bc, OP_JUMP, "0"); // Перепрыгивает через результат false.
+                    int false_label = bc->count; // Адрес результата short-circuit false.
+                    bytecode_add(bc, OP_PUSH_BOOL, "0"); // Возвращает каноническое false.
+                    if (!bytecode_patch_jump(bc, branch, false_label) ||
+                        !bytecode_patch_jump(bc, end_jump, bc->count)) {
+                        fprintf(stderr, "error: could not patch logical AND\n"); // Сообщает о неверном переходе.
+                        return -1; // Прерывает генерацию.
+                    }
+                } else { // При true для ИЛИ вычисление завершается без правого операнда.
+                    bytecode_add(bc, OP_PUSH_BOOL, "1"); // Возвращает каноническое true.
+                    int end_jump = bc->count; // Запоминает переход мимо правой ветки.
+                    bytecode_add(bc, OP_JUMP, "0"); // Пропускает правый операнд.
+                    int right_label = bc->count; // Адрес вычисления правой части при false слева.
+                    if (!bytecode_patch_jump(bc, branch, right_label)) {
+                        fprintf(stderr, "error: could not patch logical OR\n"); // Сообщает о неверном условном переходе.
+                        return -1; // Прерывает генерацию.
+                    }
+                    if (gen_node(bc, n->right, loop) != 0) return -1; // Вычисляет правую часть только при false.
+                    bytecode_add(bc, OP_NOT, ""); // Нормализует правую часть к bool через инверсию.
+                    bytecode_add(bc, OP_NOT, ""); // Восстанавливает truthiness как bool.
+                    if (!bytecode_patch_jump(bc, end_jump, bc->count)) {
+                        fprintf(stderr, "error: could not patch logical OR end\n"); // Сообщает о неверном переходе в конец.
+                        return -1; // Прерывает генерацию.
+                    }
+                }
+                return 0; // Возвращает результат короткого вычисления.
+            }
             if (gen_node(bc, n->left, loop) != 0) return -1; // Генерируем левый операнд | Generate left operand
             if (gen_node(bc, n->right, loop) != 0) return -1; // Генерируем правый операнд | Generate right operand
             
@@ -255,8 +292,13 @@ static int gen_node(Bytecode* bc, const ASTNode* node, LoopContext* loop) { // �
             else if (strcmp(n->op, "*") == 0)  op = OP_MUL; // Умножение | Multiplication
             else if (strcmp(n->op, "/") == 0)  op = OP_DIV; // Деление | Division
             else if (strcmp(n->op, "==") == 0) op = OP_EQ; // Сопоставляем оператор равенства
+            else if (strcmp(n->op, "!=") == 0) op = OP_NE; // Сопоставляем оператор неравенства
             else if (strcmp(n->op, ">") == 0)  op = OP_GT; // Сопоставляем оператор больше
+            else if (strcmp(n->op, ">=") == 0) op = OP_GE; // Сопоставляем оператор больше или равно
             else if (strcmp(n->op, "<") == 0)  op = OP_LT; // Сопоставляем оператор меньше
+            else if (strcmp(n->op, "<=") == 0) op = OP_LE; // Сопоставляем оператор меньше или равно
+            else if (strcmp(n->op, "&&") == 0) op = OP_AND; // Сопоставляем логическое И
+            else if (strcmp(n->op, "||") == 0) op = OP_OR; // Сопоставляем логическое ИЛИ
             else { // Неизвестный оператор | Unknown operator
                 fprintf(stderr, "error: unknown binary operator '%s'\n", n->op); // Вывод ошибки | Print error
                 return -1; // Ошибка | Error
@@ -264,6 +306,18 @@ static int gen_node(Bytecode* bc, const ASTNode* node, LoopContext* loop) { // �
             bytecode_add(bc, op, ""); // Добавляем инструкцию операции | Add operation instruction
             return 0; // Успех | Success
         } // Завершаем ветку бинарной операции
+
+        case NODE_UNARY_OP: { // Генерирует логическое НЕ или унарный минус.
+            const UnaryOpNode* n = (const UnaryOpNode*)node; // Получает оператор и операнд.
+            if (gen_node(bc, n->operand, loop) != 0) return -1; // Сначала вычисляет операнд.
+            if (strcmp(n->op, "!") == 0) bytecode_add(bc, OP_NOT, ""); // Инвертирует truthiness операнда.
+            else if (strcmp(n->op, "u-") == 0) bytecode_add(bc, OP_NEG, ""); // Меняет знак числового операнда.
+            else {
+                fprintf(stderr, "error: unknown unary operator '%s'\n", n->op); // Сообщает о неизвестном операторе.
+                return -1; // Прерывает генерацию.
+            }
+            return 0; // Сообщает об успешной генерации унарного выражения.
+        } // Завершает обработку унарной операции.
         
         // ----- Неизвестный узел -----
         default: // По умолчанию | Default

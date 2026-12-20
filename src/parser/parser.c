@@ -89,6 +89,9 @@ static int expect(Parser* p, TokenType type, Token* out) { // Требует з�
 } // Завершает проверку обязательного типа токена
 
 static ASTNode* parse_expression(Parser* p); // Предварительно объявляет разбор выражения
+static ASTNode* parse_logical_or(Parser* p); // Предварительно объявляет разбор логического ИЛИ
+static ASTNode* parse_logical_and(Parser* p); // Предварительно объявляет разбор логического И
+static ASTNode* parse_comparison(Parser* p); // Предварительно объявляет разбор сравнений
 static ASTNode* parse_term(Parser* p); // Предварительно объявляет разбор слагаемых
 static ASTNode* parse_factor(Parser* p); // Предварительно объявляет разбор множителей
 static ASTNode* parse_primary(Parser* p); // Предварительно объявляет разбор атомарных элементов
@@ -203,10 +206,23 @@ static ValueType expression_type(const Parser* p, const ASTNode* expression) { /
         case NODE_VAR: return lookup_storage_type(p, ((const VarNode*)expression)->name);
         case NODE_BINARY_OP: {
             const BinaryOpNode* binary = (const BinaryOpNode*)expression;
-            if (strcmp(binary->op, "==") == 0 || strcmp(binary->op, ">") == 0 ||
-                strcmp(binary->op, "<") == 0) return TYPE_BOOL;
+            if (strcmp(binary->op, "==") == 0 || strcmp(binary->op, "!=") == 0 ||
+                strcmp(binary->op, ">") == 0 || strcmp(binary->op, ">=") == 0 ||
+                strcmp(binary->op, "<") == 0 || strcmp(binary->op, "<=") == 0 ||
+                strcmp(binary->op, "&&") == 0 || strcmp(binary->op, "||") == 0) return TYPE_BOOL;
             return promote_numeric_types(expression_type(p, binary->left),
                                          expression_type(p, binary->right));
+        }
+        case NODE_UNARY_OP: {
+            const UnaryOpNode* unary = (const UnaryOpNode*)expression;
+            if (strcmp(unary->op, "!") == 0) return TYPE_BOOL;
+            if (strcmp(unary->op, "u-") == 0) {
+                ValueType operand_type = expression_type(p, unary->operand);
+                if (operand_type == TYPE_BOOL || operand_type == TYPE_CHAR ||
+                    operand_type == TYPE_SHORT) return TYPE_INT;
+                return is_numeric_type(operand_type) ? operand_type : TYPE_UNKNOWN;
+            }
+            return TYPE_UNKNOWN;
         }
         default: return TYPE_UNKNOWN;
     }
@@ -273,14 +289,43 @@ static ASTNode* parse_binary_right(Parser* p, ASTNode* left, ASTNode* (*operand)
 } // Завершает текущую конструкцию или блок
 
 static ASTNode* parse_expression(Parser* p) { // Разбирает выражение целиком
-    ASTNode* left = parse_term(p); // Разбирает его левую часть
-    if (!left) return NULL; // Прерывает разбор при отсутствии левой части
-
-    if (check(p, TOK_EQUAL_EQUAL) || check(p, TOK_GREATER) || check(p, TOK_LESS)) { // Ищет оператор сравнения
-        return parse_binary_right(p, left, parse_term); // Собирает операцию сравнения
-    } // Завершает текущую конструкцию или блок
-    return left; // Возвращает выражение без сравнения
+    return parse_logical_or(p); // Начинает с самой низкоприоритетной операции.
 } // Завершает разбор выражения
+
+static ASTNode* parse_logical_or(Parser* p) { // Разбирает логическое ИЛИ с низшим приоритетом.
+    ASTNode* left = parse_logical_and(p); // Сначала разбирает операцию более высокого приоритета.
+    if (!left) return NULL; // Прерывает разбор при отсутствии левой части.
+    while (check(p, TOK_OR)) { // Обрабатывает последовательность логических ИЛИ.
+        ASTNode* node = parse_binary_right(p, left, parse_logical_and); // Собирает очередную операцию ИЛИ.
+        if (!node) return NULL; // Прерывает разбор при ошибке правого операнда.
+        left = node; // Продолжает слева направо.
+    }
+    return left; // Возвращает собранное логическое выражение.
+} // Завершает разбор логического ИЛИ.
+
+static ASTNode* parse_logical_and(Parser* p) { // Разбирает логическое И.
+    ASTNode* left = parse_comparison(p); // Сравнения имеют более высокий приоритет.
+    if (!left) return NULL; // Прерывает разбор при отсутствии левой части.
+    while (check(p, TOK_AND)) { // Обрабатывает последовательность логических И.
+        ASTNode* node = parse_binary_right(p, left, parse_comparison); // Собирает очередную операцию И.
+        if (!node) return NULL; // Прерывает разбор при ошибке правого операнда.
+        left = node; // Продолжает слева направо.
+    }
+    return left; // Возвращает собранное логическое выражение.
+} // Завершает разбор логического И.
+
+static ASTNode* parse_comparison(Parser* p) { // Разбирает операторы сравнения.
+    ASTNode* left = parse_term(p); // Сначала разбирает арифметическое выражение.
+    if (!left) return NULL; // Прерывает разбор при отсутствии левой части.
+    while (check(p, TOK_EQUAL_EQUAL) || check(p, TOK_NOT_EQUAL) ||
+           check(p, TOK_GREATER) || check(p, TOK_GREATER_EQUAL) ||
+           check(p, TOK_LESS) || check(p, TOK_LESS_EQUAL)) { // Обрабатывает все формы сравнения.
+        ASTNode* node = parse_binary_right(p, left, parse_term); // Собирает сравнение.
+        if (!node) return NULL; // Прерывает разбор при ошибке правого операнда.
+        left = node; // Продолжает слева направо.
+    }
+    return left; // Возвращает выражение со сравнениями.
+} // Завершает разбор сравнений.
 
 static ASTNode* parse_term(Parser* p) { // Разбирает сложение и вычитание
     ASTNode* left = parse_factor(p); // Разбирает первый множитель
@@ -295,7 +340,7 @@ static ASTNode* parse_term(Parser* p) { // Разбирает сложение �
 } // Завершает разбор слагаемых
 
 static ASTNode* parse_factor(Parser* p) { // Разбирает умножение и деление
-    ASTNode* left = parse_primary(p); // Разбирает первый атомарный элемент
+    ASTNode* left = parse_primary(p); // Разбирает первый атомарный элемент.
     if (!left) return NULL; // Прерывает разбор при ошибке
 
     while (check(p, TOK_STAR) || check(p, TOK_SLASH)) { // Обрабатывает цепочку умножения
@@ -308,6 +353,21 @@ static ASTNode* parse_factor(Parser* p) { // Разбирает умножени
 
 // === ОБНОВЛЕНО: Добавлена обработка строк ===
 static ASTNode* parse_primary(Parser* p) { // Разбирает атомарное выражение
+    if (check(p, TOK_NOT) || check(p, TOK_MINUS)) { // Унарные операторы связываются сильнее бинарных.
+        Token op = advance(p); // Сохраняет операцию для текущего операнда.
+        if (op.type == TOK_MINUS) op.type = TOK_UMINUS; // Отличает унарный минус от вычитания.
+        ASTNode* operand = parse_primary(p); // Разрешает цепочки вроде !-value.
+        if (!operand) return NULL; // Прерывает разбор при ошибке операнда.
+
+        const char* operator_name = op.type == TOK_UMINUS ? "u-" : "!"; // Выбирает имя для AST.
+        if (op.type == TOK_UMINUS && !is_numeric_type(expression_type(p, operand))) { // Унарный минус применим только к числам.
+            parser_error(p, op.line, "unary '-' requires a numeric operand"); // Объясняет ошибку типов.
+            ast_free(operand); // Освобождает отвергнутый операнд.
+            return NULL; // Не допускает генерацию некорректного байткода.
+        }
+        return ast_unary_create(operator_name, operand); // Создаёт унарный AST-узел.
+    }
+
     if (match(p, TOK_NUMBER)) { // Распознаёт числовой литерал
         Token number = previous(p); // Сохраняет разобранный токен числа
         if (strchr(number.value, '.') != NULL) { // Определяет вещественный литерал

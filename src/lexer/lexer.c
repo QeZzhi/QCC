@@ -235,8 +235,46 @@ Token* lexer_tokenize(Lexer* l, int* out_count) { // Разбирает исхо
                     tokens[count++] = make_token(TOK_ASSIGN, "=", line); // Создаёт токен присваивания
                 } // Конец веток знака равенства
                 break; // Завершает ветку знака равенства
-            case '>': tokens[count++] = make_token(TOK_GREATER, ">", line); break; // Создаёт токен больше
-            case '<': tokens[count++] = make_token(TOK_LESS, "<", line); break; // Создаёт токен меньше
+            case '!': // Разбирает логическое отрицание и неравенство.
+                if (!is_at_end(l) && peek(l) == '=') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_NOT_EQUAL, "!=", line);
+                } else {
+                    tokens[count++] = make_token(TOK_NOT, "!", line);
+                }
+                break;
+            case '>': // Разбирает больше и больше или равно.
+                if (!is_at_end(l) && peek(l) == '=') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_GREATER_EQUAL, ">=", line);
+                } else {
+                    tokens[count++] = make_token(TOK_GREATER, ">", line);
+                }
+                break;
+            case '<': // Разбирает меньше и меньше или равно.
+                if (!is_at_end(l) && peek(l) == '=') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_LESS_EQUAL, "<=", line);
+                } else {
+                    tokens[count++] = make_token(TOK_LESS, "<", line);
+                }
+                break;
+            case '&': // Поддерживает только логическое И из двух амперсандов.
+                if (!is_at_end(l) && peek(l) == '&') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_AND, "&&", line);
+                } else {
+                    lexer_error_unexpected(l, c);
+                }
+                break;
+            case '|': // Поддерживает только логическое ИЛИ из двух вертикальных черт.
+                if (!is_at_end(l) && peek(l) == '|') {
+                    advance(l);
+                    tokens[count++] = make_token(TOK_OR, "||", line);
+                } else {
+                    lexer_error_unexpected(l, c);
+                }
+                break;
             case '+': // Разбирает знак сложения
                 if (!is_at_end(l) && peek(l) == '=') { // Проверяет присваивание сложением
                     advance(l); // Потребляет знак равенства
