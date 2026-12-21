@@ -19,4 +19,5 @@
   18  LOAD  from_zero
   19  PRINT
   20  PUSH  0
-  21  RET  
+  21  LEAVE
+  22  RET  

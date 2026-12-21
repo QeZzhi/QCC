@@ -43,8 +43,14 @@ void bytecode_add(Bytecode* bc, OpCode op, const char* arg) { // Функция 
     } // Скобка закрывающая тело if проверки | Bracket covering the body of the check if
     bc->instructions[bc->count].op = op; // Записываем код операции | Write operation code
     bc->instructions[bc->count].arg = xstrdup(arg); // Копируем аргумент | Copy argument
+    bc->instructions[bc->count].operand = 0; // Инициализирует дополнительный операнд.
     bc->count++; // Увеличиваем счётчик инструкций | Increment instruction counter
 } // Скобка закрывающая тело функции bytecode_add | Bracket covering the body of the function bytecode_add
+
+void bytecode_add_call(Bytecode* bc, const char* function_name, int argument_count) { // Добавляет вызов до вычисления его адреса.
+    bytecode_add(bc, OP_CALL, function_name); // Сохраняет имя для последующего разрешения функции.
+    bc->instructions[bc->count - 1].operand = argument_count; // Кодирует число аргументов рядом с вызовом.
+} // Завершает добавление инструкции CALL.
 
 int bytecode_patch_jump(Bytecode* bc, int instruction_index, int target_index) { // Исправляет аргумент условного или безусловного перехода
     if (!bc || instruction_index < 0 || instruction_index >= bc->count || // Проверяем указатель и индекс инструкции
@@ -61,6 +67,19 @@ int bytecode_patch_jump(Bytecode* bc, int instruction_index, int target_index) {
     bc->instructions[instruction_index].arg = xstrdup(target); // Записываем новый аргумент цели
     return 1; // Сообщаем об успешном исправлении
 } // Завершаем исправление аргумента перехода
+
+int bytecode_patch_call(Bytecode* bc, int instruction_index, int target_index) { // Подставляет индекс уже сгенерированной функции.
+    if (!bc || instruction_index < 0 || instruction_index >= bc->count || // Проверяет указатель и позицию инструкции.
+        target_index < 0 || target_index >= bc->count || // Проверяет индексы до обращения к массиву.
+        bc->instructions[instruction_index].op != OP_CALL) { // Не допускает патчить другую инструкцию.
+        return 0; // Сообщает вызывающему коду, что патч невозможен.
+    } // Завершает проверку корректности аргументов.
+    char target[32]; // Подготавливает строковое представление индекса.
+    snprintf(target, sizeof(target), "%d", target_index); // Форматирует индекс для временного операнда.
+    free(bc->instructions[instruction_index].arg); // Освобождает имя функции, сохранённое до разрешения.
+    bc->instructions[instruction_index].arg = xstrdup(target); // Заменяет имя на индекс целевой инструкции.
+    return 1; // Подтверждает успешную подстановку адреса.
+} // Завершает патчинг инструкции CALL.
 
 // ------------------------------------------------------------
 // bytecode_free — освободить память байт-кода
@@ -111,6 +130,9 @@ static const char* opcode_name(OpCode op) { // Функция получения
         case OP_NOT: return "NOT"; // Логическое НЕ
         case OP_NEG: return "NEG"; // Унарный минус
         case OP_RET: return "RET"; // Завершить выполнение значением со стека
+        case OP_CALL: return "CALL"; // Вызвать функцию
+        case OP_ENTER: return "ENTER"; // Начать стековый кадр
+        case OP_LEAVE: return "LEAVE"; // Завершить область локальных значений
         case OP_JUMP: return "JUMP"; // Выполнить переход
         case OP_JUMP_IF_FALSE: return "JUMP_IF_FALSE"; // Перейти при ложном значении
         case OP_PUSH_STRING: return "PUSH_STRING"; // Поместить строку на стек
@@ -128,7 +150,9 @@ void bytecode_dump(const Bytecode* bc) { // Функция вывода байт
     for (int i = 0; i < bc->count; i++) { // Проходим по всем инструкциям | Loop over all instructions
         const Instruction* ins = &bc->instructions[i]; // Берём текущую инструкцию | Get current instruction
         printf("%4d  %-5s", i, opcode_name(ins->op)); // Печатаем номер и имя операции | Print index and operation name
-        if (ins->arg && ins->arg[0] != '\0') { // Если аргумент есть и не пустой | If argument exists and not empty
+        if (ins->op == OP_CALL) { // Показывает оба аргумента вызова в дампе для отладки.
+            printf(" %s %d", ins->arg ? ins->arg : "?", ins->operand); // Выводит цель и число параметров.
+        } else if (ins->arg && ins->arg[0] != '\0') { // Если аргумент есть и не пустой | If argument exists and not empty
             printf(" %s", ins->arg); // Печатаем аргумент | Print argument
         } // Скобка закрывающая тело if проверки | Bracket covering the body of the check if
         printf("\n"); // Перенос строки | New line

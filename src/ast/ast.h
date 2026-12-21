@@ -27,14 +27,17 @@ typedef enum { // Тип узла AST | AST node type
     NODE_LONG,      // 64-битный целочисленный литерал | 64-bit integer literal
     NODE_BOOL,      // Логический литерал | Boolean literal
     NODE_DOUBLE,    // Литерал double | Double literal
-    NODE_RETURN,    // Возврат из main | Return from main
+    NODE_RETURN,    // Возврат из функции | Return from a function
     NODE_STRING,    // Строковый литерал (например, "Hello") | String literal
     NODE_CHAR, // ASCII-символ в одинарных кавычках.
     NODE_VAR,       // Ссылка на переменную (например, x) | Variable reference
     NODE_BINARY_OP, // Бинарная операция (например, a + b) | Binary operation
     NODE_UNARY_OP,  // Унарная операция (например, !x или -x)
+    NODE_CALL,      // Вызов функции.
     NODE_ASSIGN,    // Присваивание (например, x = 5) | Assignment
     NODE_LET,       // Объявление переменной (например, let x = 5) | Let declaration
+    NODE_PARAM,     // Параметр определения функции.
+    NODE_FUNC_DECL, // Определение функции.
     NODE_PRINT,     // Оператор вывода (например, print(5)) | Print statement
     NODE_BLOCK,     // Блок операторов (фигурные скобки { ... }) | Block of statements
     NODE_IF,       // Условная инструкция if с необязательной веткой else.
@@ -53,7 +56,8 @@ typedef enum { // Тип значения, который хранится в о
     TYPE_FLOAT, // Число с плавающей точкой одинарной точности.
     TYPE_LONG, // 64-битное целое число.
     TYPE_BOOL, // Логическое значение.
-    TYPE_DOUBLE // Число с плавающей точкой двойной точности.
+    TYPE_DOUBLE, // Число с плавающей точкой двойной точности.
+    TYPE_VOID // Функция без возвращаемого значения.
 } ValueType; // Типы значений, поддерживаемые AST.
 
 // ------------------------------------------------------------
@@ -92,9 +96,10 @@ typedef struct { // Данные логического литерала.
     int value; // Нормализованное значение: 0 для false, 1 для true.
 } BoolNode; // Полный узел литерала bool.
 
-typedef struct { // Данные оператора return из функции main.
+typedef struct { // Данные оператора return с выражением и типом результата.
     ASTNode base; // Позволяет использовать ReturnNode как общий ASTNode.
-    ASTNode* value; // Выражение, вычисляемое перед завершением main.
+    ASTNode* value; // Выражение, вычисляемое перед завершением функции.
+    ValueType return_type; // Нужен codegen для проверки и преобразования результата.
 } ReturnNode; // Полный узел оператора return.
 
 // ------------------------------------------------------------
@@ -118,6 +123,30 @@ typedef struct { // Узел-переменная | Variable node
     char* name;   // Имя переменной | Variable name
 } VarNode; // Полный узел ссылки на переменную.
 
+typedef struct { // Узел параметра функции.
+    ASTNode base; // Позволяет передавать параметр через общий тип ASTNode.
+    char* name; // Хранит имя, связываемое с аргументом при входе в функцию.
+    ValueType type; // Задаёт статический тип параметра для проверки вызовов.
+} ParamNode; // Представляет один параметр в сигнатуре функции.
+
+typedef struct { // Узел вызова функции.
+    ASTNode base; // Позволяет обрабатывать вызов как обычное выражение AST.
+    char* name; // Указывает функцию, адрес которой найдёт codegen.
+    ASTNode** arguments; // Хранит выражения аргументов в исходном порядке.
+    ValueType* parameter_types; // Нужен codegen для преобразования аргументов к типам параметров.
+    int argument_count; // Определяет число выражений и передаваемых аргументов.
+    ValueType return_type; // Позволяет проверять использование результата вызова.
+} CallNode; // Представляет вызов функции и его типизированные аргументы.
+
+typedef struct { // Узел определения функции.
+    ASTNode base; // Позволяет хранить определение в общем списке операторов AST.
+    char* name; // Используется для разрешения вызовов по имени.
+    ValueType return_type; // Определяет тип, который должен возвращать каждый return.
+    ASTNode** parameters; // Хранит узлы параметров в порядке объявления.
+    int parameter_count; // Задаёт число параметров, ожидаемых при вызове.
+    ASTNode* body; // Содержит блок операторов функции.
+} FunctionNode; // Представляет полное определение функции.
+
 // ------------------------------------------------------------
 // BinaryOpNode — узел бинарной операции (+, -, *, /)
 // ------------------------------------------------------------
@@ -140,6 +169,7 @@ typedef struct { // Узел унарной операции.
 typedef struct { // Узел присваивания | Assignment node
     ASTNode base;    // Базовый узел | Base node
     char* name;      // Имя переменной | Variable name
+    ValueType type;  // Тип целевой переменной для проверки преобразования.
     ASTNode* value;  // Присваиваемое значение | Assigned value
 } AssignNode; // Полный узел присваивания.
 
@@ -198,13 +228,18 @@ ASTNode* ast_float_create(float value); // Создаёт узел литера�
 ASTNode* ast_double_create(double value); // Создаёт узел литерала double.
 ASTNode* ast_long_create(int64_t value); // Создаёт узел 64-битного целочисленного литерала.
 ASTNode* ast_bool_create(int value); // Создаёт узел логического литерала.
-ASTNode* ast_return_create(ASTNode* value); // Создаёт узел с выражением возврата из main.
+ASTNode* ast_return_create(ASTNode* value, ValueType return_type); // Создаёт узел возврата с выражением и типом функции.
 ASTNode* ast_string_create(const char* value); // Создаёт узел строкового литерала.
 ASTNode* ast_char_create(unsigned char value); // Создаёт узел ASCII-символа.
 ASTNode* ast_var_create(const char* name); // Создаёт ссылку на переменную с копией её имени.
+ASTNode* ast_param_create(const char* name, ValueType type); // Создаёт параметр функции.
+ASTNode* ast_call_create(const char* name, ASTNode** arguments, ValueType* parameter_types, // Создаёт вызов с копией имени и владением аргументами.
+                         int argument_count, ValueType return_type); // Создаёт типизированный вызов.
+ASTNode* ast_function_create(const char* name, ValueType return_type, ASTNode** parameters, // Создаёт определение с параметрами и телом.
+                             int parameter_count, ASTNode* body); // Создаёт определение функции.
 ASTNode* ast_binary_create(const char* op, ASTNode* left, ASTNode* right); // Создаёт узел операции с левым и правым операндами.
 ASTNode* ast_unary_create(const char* op, ASTNode* operand); // Создаёт узел унарной операции.
-ASTNode* ast_assign_create(const char* name, ASTNode* value); // Создаёт узел присваивания переменной.
+ASTNode* ast_assign_create(const char* name, ValueType type, ASTNode* value); // Создаёт узел типизированного присваивания.
 ASTNode* ast_let_create(const char* name, ValueType type, ASTNode* value); // Создаёт узел объявления с типом и инициализатором.
 ASTNode* ast_print_create(ASTNode* value); // Создаёт узел print без переноса строки.
 ASTNode* ast_println_create(ASTNode* value); // Создаёт узел println с переносом строки.

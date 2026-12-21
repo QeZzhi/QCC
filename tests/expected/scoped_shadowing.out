@@ -11,4 +11,5 @@
   10  PRINT
   11  NEWLINE
   12  PUSH  0
-  13  RET  
+  13  LEAVE
+  14  RET  

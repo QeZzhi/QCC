@@ -54,7 +54,10 @@ typedef enum { // Перечисление опкодов инструкций V
     OP_OR, // Логическое ИЛИ
     OP_NOT, // Логическое НЕ
     OP_NEG, // Унарный минус
-    OP_RET // Завершить выполнение значением со стека
+    OP_RET, // Вернуться вызывающей функции или завершить main
+    OP_CALL, // Вызвать функцию по адресу с числом аргументов
+    OP_ENTER, // Создать область локальных переменных кадра
+    OP_LEAVE // Освободить локальные переменные текущего кадра
 } OpCode; // Завершаем тип перечисления OpCode
 // ------------------------------------------------------------
 // Instruction — одна инструкция байт-кода
@@ -63,6 +66,7 @@ typedef enum { // Перечисление опкодов инструкций V
 typedef struct { // Структура одной инструкции | Struct of a single instruction
     OpCode op; // Код операции | Operation code
     char* arg; // Аргумент (число или имя переменной) | Argument (number or variable name)
+    int operand; // Второй операнд для CALL: число аргументов.
 } Instruction; // Конец структуры Instruction | End of Instruction struct
 
 // ------------------------------------------------------------
@@ -84,7 +88,9 @@ Bytecode* bytecode_create(void); // Создаёт пустую структур
 
 // Добавить инструкцию в байт-код | Add instruction to bytecode
 void bytecode_add(Bytecode* bc, OpCode op, const char* arg); // Добавляет инструкцию с необязательным аргументом
+void bytecode_add_call(Bytecode* bc, const char* function_name, int argument_count); // Добавляет вызов до разрешения адреса функции.
 int bytecode_patch_jump(Bytecode* bc, int instruction_index, int target_index); // Исправить адрес перехода инструкции
+int bytecode_patch_call(Bytecode* bc, int instruction_index, int target_index); // Подставляет адрес функции в CALL.
 
 // Освободить память байт-кода | Free bytecode memory
 void bytecode_free(Bytecode* bc); // Освобождает байт-код и аргументы инструкций

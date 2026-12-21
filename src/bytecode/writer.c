@@ -37,6 +37,8 @@ static uint64_t instruction_size(const Instruction* ins) { // Вычисляет
         case OP_JUMP: // Код безусловного перехода
         case OP_JUMP_IF_FALSE: // Код условного перехода
             return 5; // Опкод и 32-битный аргумент
+        case OP_CALL: // Учитывает все поля сериализованного вызова.
+            return 9; // Опкод, адрес функции и число аргументов.
         case OP_PUSH_DOUBLE: // Код инструкции пуша double
         case OP_PUSH_LONG: // Код инструкции пуша long
             return 9; // Опкод и 64-битный аргумент
@@ -69,6 +71,21 @@ static int jump_target_offset(const Bytecode* bc, const Instruction* ins,
     *offset = (uint32_t)result; // Записываем итоговое смещение
     return 1; // Сообщаем об успешном вычислении
 } // Завершаем вычисление смещения перехода
+
+static int call_target_offset(const Bytecode* bc, const Instruction* ins, // Переводит индекс функции в байтовый адрес.
+                              uint32_t* offset) { // Возвращает адрес через выходной параметр.
+    if (!ins->arg || ins->operand < 0) return 0; // Отклоняет вызов без цели или с отрицательным числом аргументов.
+    char* end = NULL; // Позволяет проверить, что индекс разобран полностью.
+    long target = strtol(ins->arg, &end, 10); // Преобразует сохранённый индекс инструкции в число.
+    if (!end || *end != '\0' || target < 0 || target >= bc->count) return 0; // Проверяет корректность и диапазон цели.
+    uint64_t result = 0; // Накапливает размер инструкций до функции.
+    for (long i = 0; i < target; i++) { // Считает байтовые размеры предшествующего кода.
+        result += instruction_size(&bc->instructions[i]); // Добавляет длину текущей инструкции.
+        if (result > UINT32_MAX) return 0; // Не допускает переполнение формата адреса.
+    } // Завершает подсчёт смещения.
+    *offset = (uint32_t)result; // Возвращает рассчитанный байтовый адрес VM.
+    return 1; // Подтверждает успешное вычисление адреса.
+} // Завершает преобразование индекса функции в адрес.
 
 int bytecode_write_file(const Bytecode* bc, const char* filename) { // Сериализует байт-код в бинарный файл
     FILE* file = fopen(filename, "wb"); // Открываем файл для бинарной записи
@@ -119,6 +136,14 @@ int bytecode_write_file(const Bytecode* bc, const char* filename) { // Сери�
                 fclose(file); // Закрываем файл при ошибке перехода
                 return 1; // Сообщаем об ошибке записи
             } // Завершаем обработку ошибки записи перехода
+        } else if (ins->op == OP_CALL) { // Сериализует адрес вызова и число его аргументов.
+            uint32_t target_offset; // Хранит байтовое смещение целевой функции.
+            if (!call_target_offset(bc, ins, &target_offset) || // Проверяет цель перед записью её байтового адреса.
+                !write_u32_le(file, target_offset) || // Пишет адрес функции в формате VM.
+                !write_u32_le(file, (uint32_t)ins->operand)) { // Затем записывает количество аргументов.
+                fclose(file); // Закрывает файл после ошибки сериализации.
+                return 1; // Сообщает вызывающему коду о неудачной записи.
+            } // Завершает проверку записи инструкции CALL.
         } else if (ins->op == OP_PUSH_FLOAT) { // Обрабатываем инструкцию пуша float
             float value = strtof(ins->arg ? ins->arg : "0", NULL); // Разбираем значение float
             uint32_t bits; // Буфер для битового представления

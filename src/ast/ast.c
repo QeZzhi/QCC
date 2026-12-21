@@ -80,10 +80,11 @@ ASTNode* ast_bool_create(int value) { // Создаёт узел для буле
     return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
 } // Завершает создание узла bool.
 
-ASTNode* ast_return_create(ASTNode* value) { // Создаёт узел оператора return для main.
+ASTNode* ast_return_create(ASTNode* value, ValueType return_type) { // Создаёт узел оператора возврата.
     ReturnNode* node = xmalloc(sizeof(ReturnNode)); // Выделяет память для выражения возврата.
     node->base.type = NODE_RETURN; // Помечает узел как оператор возврата.
     node->value = value; // Сохраняет выражение, результат которого станет кодом завершения.
+    node->return_type = return_type; // Сохраняет тип функции для корректного преобразования результата.
     return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
 } // Завершает создание узла return.
 
@@ -98,6 +99,38 @@ ASTNode* ast_var_create(const char* name) { // Создаёт узел ссыл�
     node->name = xstrdup(name);               // Копируем имя переменной | Copy variable name
     return (ASTNode*)node;                    // Возвращаем как ASTNode* | Return as ASTNode*
 } // Завершает создание узла переменной.
+
+ASTNode* ast_param_create(const char* name, ValueType type) { // Создаёт узел одного параметра функции.
+    ParamNode* node = xmalloc(sizeof(ParamNode)); // Выделяет структуру параметра.
+    node->base.type = NODE_PARAM; // Помечает узел для безопасного обхода AST.
+    node->name = xstrdup(name); // Копирует имя, чтобы узел владел собственными данными.
+    node->type = type; // Сохраняет тип для семантической проверки вызова.
+    return (ASTNode*)node; // Возвращает параметр через общий интерфейс узлов.
+} // Завершает создание параметра.
+
+ASTNode* ast_call_create(const char* name, ASTNode** arguments, ValueType* parameter_types, // Создаёт вызов с его типизированными аргументами.
+                         int argument_count, ValueType return_type) { // Принимает число аргументов и тип результата.
+    CallNode* node = xmalloc(sizeof(CallNode)); // Выделяет память для узла вызова.
+    node->base.type = NODE_CALL; // Помечает узел как вызов для парсера и codegen.
+    node->name = xstrdup(name); // Копирует имя, чтобы AST владел строкой.
+    node->arguments = arguments; // Передаёт узлу владение выражениями аргументов.
+    node->parameter_types = parameter_types; // Сохраняет типы для конверсии при генерации байткода.
+    node->argument_count = argument_count; // Запоминает число дочерних выражений.
+    node->return_type = return_type; // Сохраняет тип для проверки контекста вызова.
+    return (ASTNode*)node; // Возвращает вызов через общий интерфейс AST.
+} // Завершает создание вызова функции.
+
+ASTNode* ast_function_create(const char* name, ValueType return_type, ASTNode** parameters, // Создаёт AST-узел определения функции.
+                             int parameter_count, ASTNode* body) { // Принимает готовые параметры и блок тела.
+    FunctionNode* node = xmalloc(sizeof(FunctionNode)); // Выделяет память для структуры определения.
+    node->base.type = NODE_FUNC_DECL; // Помечает узел как объявление функции.
+    node->name = xstrdup(name); // Копирует имя, чтобы AST владел строкой.
+    node->return_type = return_type; // Сохраняет контракт возвращаемого значения.
+    node->parameters = parameters; // Передаёт узлу владение параметрами.
+    node->parameter_count = parameter_count; // Сохраняет число параметров функции.
+    node->body = body; // Передаёт узлу владение телом функции.
+    return (ASTNode*)node; // Возвращает определение через общий интерфейс AST.
+} // Завершает создание определения функции.
 
 // ------------------------------------------------------------
 // ast_binary_create — создать узел бинарной операции
@@ -135,10 +168,11 @@ ASTNode* ast_let_create(const char* name, ValueType type, ASTNode* value) { // �
     return (ASTNode*)node;                    // Возвращаем как ASTNode* | Return as ASTNode*
 } // Завершает создание узла объявления.
 
-ASTNode* ast_assign_create(const char* name, ASTNode* value) { // Создаёт узел присваивания переменной.
+ASTNode* ast_assign_create(const char* name, ValueType type, ASTNode* value) { // Создаёт узел присваивания переменной.
     AssignNode* node = xmalloc(sizeof(AssignNode)); // Выделяет память для имени и правого выражения.
     node->base.type = NODE_ASSIGN; // Помечает базовую часть как присваивание.
     node->name = xstrdup(name); // Копирует имя переменной, которой присваивается значение.
+    node->type = type; // Сохраняет тип для генерации требуемого преобразования.
     node->value = value; // Сохраняет AST правой части как дочерний узел.
     return (ASTNode*)node; // Возвращает специализированный узел как общий ASTNode.
 } // Завершает создание узла присваивания.
@@ -248,6 +282,28 @@ void ast_free(ASTNode* node) { // Освобождает узел AST и все 
         case NODE_RETURN: // Обрабатывает выражение оператора return.
             ast_free(((ReturnNode*)node)->value); // Освобождает возвращаемое выражение.
             break; // Завершает обработку return.
+
+        case NODE_PARAM: // Освобождает данные отдельного параметра.
+            free(((ParamNode*)node)->name); // Удаляет скопированное имя параметра.
+            break; // Завершает обработку параметра.
+
+        case NODE_CALL: { // Освобождает вызов и все принадлежащие ему аргументы.
+            CallNode* n = (CallNode*)node; // Получает поля узла вызова.
+            free(n->name); // Освобождает копию имени функции.
+            for (int i = 0; i < n->argument_count; i++) ast_free(n->arguments[i]); // Рекурсивно освобождает выражения аргументов.
+            free(n->arguments); // Освобождает массив указателей аргументов.
+            free(n->parameter_types); // Освобождает массив типов параметров.
+            break; // Завершает обработку вызова.
+        } // Завершает область case вызова.
+
+        case NODE_FUNC_DECL: { // Освобождает определение функции вместе с поддеревьями.
+            FunctionNode* n = (FunctionNode*)node; // Получает поля определения.
+            free(n->name); // Освобождает копию имени функции.
+            for (int i = 0; i < n->parameter_count; i++) ast_free(n->parameters[i]); // Освобождает каждый узел параметра.
+            free(n->parameters); // Освобождает массив параметров.
+            ast_free(n->body); // Рекурсивно освобождает блок тела.
+            break; // Завершает обработку определения.
+        } // Завершает область case определения.
         
         case NODE_VAR: // Обрабатывает ссылку на переменную.
             free(((VarNode*)node)->name); // Освобождает скопированное имя переменной.

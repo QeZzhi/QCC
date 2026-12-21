@@ -34,6 +34,13 @@ static void loop_add_break(LoopContext* loop, int jump_index) { // Сохран�
     loop->break_jumps[loop->break_count++] = jump_index; // Добавляет индекс перехода к списку.
 } // Завершает сохранение перехода break.
 
+static void emit_conversion(Bytecode* bc, ValueType type) { // Преобразует значение стека к объявленному типу.
+    if (type == TYPE_FLOAT) bytecode_add(bc, OP_TO_FLOAT, ""); // Нормализует результат к float.
+    else if (type == TYPE_LONG) bytecode_add(bc, OP_TO_LONG, ""); // Нормализует результат к long.
+    else if (type == TYPE_BOOL) bytecode_add(bc, OP_TO_BOOL, ""); // Проверяет допустимое логическое значение.
+    else if (type == TYPE_DOUBLE) bytecode_add(bc, OP_TO_DOUBLE, ""); // Нормализует результат к double.
+} // Завершает генерацию необходимой инструкции конверсии.
+
 // 0 — успех, -1 — ошибка (сообщение уже напечатано)
 // 0 — success, -1 — error (message already printed)
 // ------------------------------------------------------------
@@ -83,7 +90,11 @@ static int gen_node(Bytecode* bc, const ASTNode* node, LoopContext* loop) { // �
 
         case NODE_RETURN: { // Обрабатываем узел возврата
             const ReturnNode* n = (const ReturnNode*)node; // Получаем выражение возврата.
-            if (gen_node(bc, n->value, loop) != 0) return -1; // Вычисляет значение перед завершением main.
+            if (n->value) { // Не помещает значение на стек для return; из void-функции.
+                if (gen_node(bc, n->value, loop) != 0) return -1; // Сначала вычисляет возвращаемое выражение.
+                emit_conversion(bc, n->return_type); // Приводит результат к типу сигнатуры.
+            } // Завершает подготовку возвращаемого значения.
+            bytecode_add(bc, OP_LEAVE, ""); // Освобождает локальные данные до закрытия кадра.
             bytecode_add(bc, OP_RET, ""); // Завершает выполнение значением с вершины стека.
             return 0; // Сообщаем об успешной генерации
         } // Завершаем ветку обработки узла возврата
@@ -113,10 +124,7 @@ static int gen_node(Bytecode* bc, const ASTNode* node, LoopContext* loop) { // �
         case NODE_LET: { // Let | Let
             const LetNode* n = (const LetNode*)node; // Приводим к LetNode | Cast to LetNode
             if (gen_node(bc, n->value, loop) != 0) return -1; // Сначала генерируем выражение справа | First generate right expression
-            if (n->type == TYPE_FLOAT) bytecode_add(bc, OP_TO_FLOAT, ""); // Приводим значение к float
-            if (n->type == TYPE_LONG) bytecode_add(bc, OP_TO_LONG, ""); // Приводим значение к long
-            if (n->type == TYPE_BOOL) bytecode_add(bc, OP_TO_BOOL, ""); // Приводим значение к bool
-            if (n->type == TYPE_DOUBLE) bytecode_add(bc, OP_TO_DOUBLE, ""); // Приводим значение к double
+            emit_conversion(bc, n->type); // Приводит инициализатор к типу объявленной переменной.
             bytecode_add(bc, OP_STORE, n->name); // Потом сохраняем в переменную | Then store to variable
             return 0; // Успех | Success
         } // Завершаем ветку объявления переменной
@@ -124,6 +132,7 @@ static int gen_node(Bytecode* bc, const ASTNode* node, LoopContext* loop) { // �
         case NODE_ASSIGN: { // Обрабатываем узел присваивания
             const AssignNode* n = (const AssignNode*)node; // Получаем данные узла присваивания
             if (gen_node(bc, n->value, loop) != 0) return -1; // Генерируем новое значение или прерываемся при ошибке
+            emit_conversion(bc, n->type); // Сохраняет присваиваемое значение с типом целевой переменной.
             bytecode_add(bc, OP_STORE, n->name); // Сохраняем значение в указанную переменную
             return 0; // Сообщаем об успешной генерации
         } // Завершаем ветку присваивания
@@ -226,9 +235,22 @@ static int gen_node(Bytecode* bc, const ASTNode* node, LoopContext* loop) { // �
         case NODE_EXPR_STMT: { // Генерирует выражение-оператор с удалением его результата со стека.
             const ExprStmtNode* n = (const ExprStmtNode*)node; // Получает выражение из узла оператора.
             if (gen_node(bc, n->expression, loop) != 0) return -1; // Генерирует выражение.
-            bytecode_add(bc, OP_POP, ""); // Не оставляет неиспользуемое значение на стеке.
+            if (n->expression->type != NODE_CALL || // Значимые выражения оставляют результат на стеке.
+                ((const CallNode*)n->expression)->return_type != TYPE_VOID) { // Исключает POP после вызова void.
+                bytecode_add(bc, OP_POP, ""); // Удаляет результат выражения; void-вызов его не создаёт.
+            } // Завершает удаление временного результата.
             return 0; // Сообщает об успешной генерации оператора.
         } // Завершает обработку expression statement.
+
+        case NODE_CALL: { // Генерирует вычисление аргументов и переход к функции.
+            const CallNode* n = (const CallNode*)node; // Получает сигнатуру и аргументы AST-вызова.
+            for (int i = 0; i < n->argument_count; i++) { // Сохраняет порядок вычисления аргументов слева направо.
+                if (gen_node(bc, n->arguments[i], loop) != 0) return -1; // Вычисляет очередной аргумент.
+                emit_conversion(bc, n->parameter_types[i]); // Подготавливает тип аргумента, ожидаемый параметром.
+            } // Завершает помещение аргументов на стек.
+            bytecode_add_call(bc, n->name, n->argument_count); // Записывает вызов для последующего патчинга адреса.
+            return 0; // Сообщает об успешной генерации вызова.
+        } // Завершает генерацию узла вызова.
         
         // ----- Узел-вывод (print) -----
         case NODE_PRINT: { // Print | Print
@@ -328,19 +350,79 @@ static int gen_node(Bytecode* bc, const ASTNode* node, LoopContext* loop) { // �
 // ------------------------------------------------------------
 // codegen_generate — генерирует байт-код для всего блока
 // ------------------------------------------------------------
+static int generate_function(Bytecode* bc, const FunctionNode* function) { // Генерирует пролог, тело и выход одной функции.
+    int is_main = strcmp(function->name, "main") == 0; // Отделяет точку входа от вызываемых функций.
+    if (!is_main) bytecode_add(bc, OP_ENTER, ""); // Создаёт кадр перед сохранением параметров и локальных значений.
+    for (int i = function->parameter_count - 1; i >= 0; i--) { // Снимает аргументы в обратном порядке со стека.
+        const ParamNode* parameter = (const ParamNode*)function->parameters[i]; // Получает описание текущего параметра.
+        bytecode_add(bc, OP_STORE, parameter->name); // Связывает аргумент с именем параметра в VM.
+    } // Завершает сохранение параметров.
+    if (gen_node(bc, function->body, NULL) != 0) return -1; // Генерирует все операторы функции.
+
+    const BlockNode* body = (const BlockNode*)function->body; // Получает список операторов для проверки выхода.
+    int ends_with_return = body->count > 0 && // Проверяет, заканчивается ли тело явным возвратом.
+        body->statements[body->count - 1]->type == NODE_RETURN; // Избегает добавления второго выхода после последнего return.
+    if (function->return_type == TYPE_VOID) { // Автоматически закрывает функции без результата.
+        if (!ends_with_return) { // Добавляет неявный возврат, если его нет в конце тела.
+            bytecode_add(bc, OP_LEAVE, ""); // Освобождает кадр void-функции.
+            bytecode_add(bc, OP_RET, ""); // Возвращает управление вызывающему коду без значения.
+        } // Завершает проверку неявного возврата.
+    } else if (is_main && !ends_with_return) { // Сохраняет прежний код выхода при отсутствии return в main.
+        bytecode_add(bc, OP_EXIT, "0"); // Завершает программу с кодом по умолчанию.
+    } // Завершает генерацию выхода функции.
+    return 0; // Подтверждает успешную генерацию.
+} // Завершает генерацию одной функции.
+
 Bytecode* codegen_generate(BlockNode* block) { // Генерация байт-кода для блока | Generate bytecode for block
     Bytecode* bc = bytecode_create(); // Создаём пустой байт-код | Create empty bytecode
-    
-    for (int i = 0; i < block->count; i++) { // Проходим по всем операторам | Loop over all statements
-        if (gen_node(bc, block->statements[i], NULL) != 0) { // Генерируем байт-код для оператора | Generate bytecode for statement
-            bytecode_free(bc); // Если ошибка — освобождаем память | If error — free memory
-            return NULL; // Возвращаем NULL | Return NULL
-        } // Завершаем ветку ошибки генерации оператора
-    } // Завершаем перебор операторов блока
-    
-    if (block->count == 0 || // Блок не содержит операторов
-        block->statements[block->count - 1]->type != NODE_RETURN) { // Последний оператор не является возвратом
-        bytecode_add(bc, OP_EXIT, "0"); // Возврат по умолчанию из main | Default return from main
-    } // Завершаем проверку наличия явного возврата
+    int main_index = -1; // Сохраняет позицию точки входа для генерации первой.
+    for (int i = 0; i < block->count; i++) { // Проверяет все корневые AST-узлы программы.
+        if (block->statements[i]->type != NODE_FUNC_DECL) { // Требует, чтобы корень содержал только функции.
+            fprintf(stderr, "error: expected function declaration in program AST\n"); // Сообщает о неверном AST.
+            bytecode_free(bc); // Освобождает частичный байткод.
+            return NULL; // Прерывает codegen для некорректного дерева.
+        } // Завершает проверку типа узла.
+        const FunctionNode* function = (const FunctionNode*)block->statements[i]; // Получает данные определения.
+        if (strcmp(function->name, "main") == 0) main_index = i; // Запоминает функцию-точку входа.
+    } // Завершает проверку корневых определений.
+    if (main_index < 0) { // Защищает codegen от AST без точки входа.
+        fprintf(stderr, "error: missing main function\n"); // Объясняет отсутствие main.
+        bytecode_free(bc); // Освобождает байткод, которому нечего запускать.
+        return NULL; // Прерывает генерацию.
+    } // Завершает проверку точки входа.
+
+    int* targets = xmalloc(sizeof(int) * (size_t)block->count); // Сохраняет адрес каждой функции для патчинга CALL.
+    for (int pass = -1; pass < block->count; pass++) { // Делает отдельный первый проход для генерации main.
+        int index = pass < 0 ? main_index : pass; // Выбирает main для первого прохода, затем остальные определения.
+        if (index == main_index && pass >= 0) continue; // Не генерирует main повторно во втором проходе.
+        const FunctionNode* function = (const FunctionNode*)block->statements[index]; // Получает текущую функцию.
+        targets[index] = bc->count; // Запоминает её адрес в инструкциях до генерации тела.
+        if (generate_function(bc, function) != 0) { // Передаёт генерацию функции общей процедуре.
+            free(targets); // Освобождает массив адресов при ошибке.
+            bytecode_free(bc); // Освобождает уже сгенерированный байткод.
+            return NULL; // Передаёт ошибку генерации вызывающему коду.
+        } // Завершает обработку ошибки функции.
+    } // Завершает генерацию всех тел.
+
+    for (int i = 0; i < bc->count; i++) { // Проходит по инструкциям для разрешения отложенных вызовов.
+        Instruction* instruction = &bc->instructions[i]; // Получает очередную инструкцию байткода.
+        if (instruction->op != OP_CALL) continue; // Пропускает опкоды, не являющиеся вызовами.
+        int target_index = -1; // Отмечает отсутствие найденной целевой функции.
+        for (int j = 0; j < block->count; j++) { // Ищет определение с именем, сохранённым в CALL.
+            const FunctionNode* function = (const FunctionNode*)block->statements[j]; // Получает очередную сигнатуру AST.
+            if (strcmp(instruction->arg, function->name) == 0) { // Сравнивает имя вызова и определения.
+                target_index = targets[j]; // Берёт ранее сохранённый адрес функции.
+                break; // Завершает поиск после совпадения.
+            } // Завершает сравнение текущего определения.
+        } // Завершает поиск функции.
+        if (target_index < 0 || !bytecode_patch_call(bc, i, target_index)) { // Патчит только найденную цель вызова.
+            fprintf(stderr, "error: could not resolve function call '%s'\n", // Сообщает о неразрешимом имени.
+                    instruction->arg ? instruction->arg : ""); // Защищает сообщение от отсутствующей строки.
+            free(targets); // Освобождает массив адресов функций.
+            bytecode_free(bc); // Удаляет байткод, содержащий неразрешённый CALL.
+            return NULL; // Прерывает генерацию вместо выдачи некорректного файла.
+        } // Завершает обработку неразрешённого вызова.
+    } // Завершает патчинг вызовов.
+    free(targets); // Освобождает таблицу адресов после разрешения CALL.
     return bc; // Возвращаем готовый байт-код | Return ready bytecode
 } // Завершаем генерацию байт-кода всего блока

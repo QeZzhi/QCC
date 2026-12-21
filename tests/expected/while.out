@@ -23,4 +23,5 @@
   22  NEWLINE
   23  JUMP  2
   24  PUSH  0
-  25  RET  
+  25  LEAVE
+  26  RET  
